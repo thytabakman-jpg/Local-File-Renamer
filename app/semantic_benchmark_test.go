@@ -20,6 +20,10 @@ func evaluatePackagedFolderRanking(t *testing.T,ctx context.Context,m *localMode
         {"Accounting","Prepare balance sheets, reconcile accounts and track expenses."},
         {"Accounting","Financial statements, audit controls and revenue recognition."},
         {"Accounting","Bookkeeping records, invoices, tax liabilities and budgets."},
+        {"Sparse archives","Handwritten family genealogy and historical census records."},
+        {"Mixed office","Notes on therapist scheduling and clinic room availability."},
+        {"Mixed office","Workshop equipment purchase orders and vendor correspondence."},
+        {"Mixed office","Monthly office cash receipts and administrative expense records."},
     }
     queries:=[]sample{
         {"Clinical","Psychotherapy approaches to managing excessive worry and low mood."},
@@ -30,6 +34,12 @@ func evaluatePackagedFolderRanking(t *testing.T,ctx context.Context,m *localMode
         {"Accounting","Reporting income and assets at the end of a fiscal period."},
         {"","A recipe for roast vegetables with garlic and olive oil."},
         {"","A travel itinerary for visiting museums and parks."},
+        {"","Counselling service expenses, therapeutic equipment procurement and clinic accounts."},
+        {"","Anxiety symptoms described alongside preventive maintenance for factory machinery."},
+        {"Sparse archives","Tracing ancestors through historical family records and parish registers."},
+        {"Clinical","A clinical treatment record with a short administrative billing note."},
+        {"Engineering","Maintenance procedures with a small budget appendix for spare parts."},
+        {"Accounting","A financial audit report with a passing reference to a clinical department."},
     }
     all:=append(append([]sample(nil),anchors...),queries...)
     vectors:=make([]semanticVector,0,len(all))
@@ -48,7 +58,7 @@ func evaluatePackagedFolderRanking(t *testing.T,ctx context.Context,m *localMode
     for i,x:=range queries{
         q:=semanticMember{FileID:fmt.Sprintf("query-%d",i),Folder:"Inbox",Vectors:[]semanticVector{vectors[len(anchors)+i]}}
         scores:=rankSemanticFolders(q,members)
-        if len(scores)!=3{t.Fatal("missing reference profiles",scores)}
+        if len(scores)!=5{t.Fatal("missing reference profiles",scores)}
         if x.folder!=""{known++;if scores[0].Folder==x.folder{topCorrect++}}
         t.Logf("held-out case %d expected=%q top=%s %.3f runner=%s %.3f",i,x.folder,scores[0].Folder,scores[0].Score,scores[1].Folder,scores[1].Score)
         for j,p:=range policies{
@@ -62,7 +72,7 @@ func evaluatePackagedFolderRanking(t *testing.T,ctx context.Context,m *localMode
             }
         }
     }
-    t.Logf("held-out known-topic top-1 accuracy %d/%d; synthetic corpus only",topCorrect,known)
+    t.Logf("held-out known-topic top-1 accuracy %d/%d; synthetic clean, mixed, ambiguous, sparse and out-of-scope corpus only",topCorrect,known)
     for i,p:=range policies{
         r:=results[i]
         t.Logf("threshold=%.2f margin=%.2f witnesses=%d correct=%d wrong=%d out_of_scope_accepted=%d deferred=%d/%d",p.minimum,p.margin,p.support,r.correct,r.wrong,r.unknownAccepted,r.deferred,len(queries))
