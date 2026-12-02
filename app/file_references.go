@@ -117,6 +117,15 @@ func (a *application) checkFileReferences(ctx context.Context,job string,index i
         if err != nil { continue }
         file,err := root.Open(rel)
         if err != nil { continue }
+        // Check the actual open handle against the inventoried path before
+        // reading; a replacement or link swapped during open is not evidence.
+        opened,openErr:=file.Stat()
+        current,infoErr:=os.Lstat(path)
+        if openErr!=nil||infoErr!=nil||linked(current)||!current.Mode().IsRegular()||!os.SameFile(opened,current)||
+            opened.Size()!=st.Size||opened.ModTime().UnixNano()!=st.Modified {
+            _=file.Close()
+            continue
+        }
         data,err := readReferenceBytes(ctx,file,remaining)
         _ = file.Close()
         totalBytes += len(data)

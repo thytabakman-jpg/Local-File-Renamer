@@ -52,7 +52,7 @@ func evaluatePackagedFolderRanking(t *testing.T,ctx context.Context,m *localMode
     members:=make([]semanticMember,0,len(anchors))
     for i,x:=range anchors{members=append(members,semanticMember{FileID:fmt.Sprint(i),Path:fmt.Sprint(i),Folder:x.folder,Vectors:[]semanticVector{vectors[i]}})}
     policies:=[]semanticReviewPolicy{defaultSemanticReviewPolicy(),{.60,.04,3},{.70,.12,3},{.80,.15,3}}
-    type totals struct{correct,wrong,deferred,unknownAccepted int}
+    type totals struct{correct,wrong,deferred,unknownAccepted,ambiguousAccepted,sparseAccepted int}
     results:=make([]totals,len(policies))
     topCorrect,known:=0,0
     for i,x:=range queries{
@@ -66,7 +66,9 @@ func evaluatePackagedFolderRanking(t *testing.T,ctx context.Context,m *localMode
             r:=&results[j]
             switch{
             case !d.proposed():r.deferred++
+            case x.folder=="" && i>=8:r.ambiguousAccepted++
             case x.folder=="":r.unknownAccepted++
+            case x.folder=="Sparse archives":r.sparseAccepted++
             case d.best.Folder==x.folder:r.correct++
             default:r.wrong++
             }
@@ -75,8 +77,8 @@ func evaluatePackagedFolderRanking(t *testing.T,ctx context.Context,m *localMode
     t.Logf("held-out known-topic top-1 accuracy %d/%d; synthetic clean, mixed, ambiguous, sparse and out-of-scope corpus only",topCorrect,known)
     for i,p:=range policies{
         r:=results[i]
-        t.Logf("threshold=%.2f margin=%.2f witnesses=%d correct=%d wrong=%d out_of_scope_accepted=%d deferred=%d/%d",p.minimum,p.margin,p.support,r.correct,r.wrong,r.unknownAccepted,r.deferred,len(queries))
-        if r.correct+r.wrong+r.unknownAccepted+r.deferred!=len(queries){t.Fatal("incomplete evaluation")}
+        t.Logf("threshold=%.2f margin=%.2f witnesses=%d correct=%d wrong=%d out_of_scope_accepted=%d ambiguous_accepted=%d sparse_accepted=%d deferred=%d/%d",p.minimum,p.margin,p.support,r.correct,r.wrong,r.unknownAccepted,r.ambiguousAccepted,r.sparseAccepted,r.deferred,len(queries))
+        if r.correct+r.wrong+r.unknownAccepted+r.ambiguousAccepted+r.sparseAccepted+r.deferred!=len(queries){t.Fatal("incomplete evaluation")}
     }
     // This is a characterization experiment, not an accuracy certification.
     // Production thresholds remain unchanged until representative validation.
