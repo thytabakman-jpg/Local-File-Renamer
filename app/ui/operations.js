@@ -20,13 +20,14 @@ el("retry-operation-results").onclick = () => {
 
 async function updateOperationReview(state) {
   const moving = state.Operation === "move";
+  el("semantic-sort").disabled = state.Busy || state.Done !== state.Total || !["preview","complete"].includes(state.Phase) || state.Moved > 0 || state.UndoLeft > 0;
   show("prototype-move-rail", moving && !state.Busy);
   show("prototype-duplicate-nav", !moving);
   el("prototype-operation-phase").textContent = phases[state.Phase] || state.Phase;
   show("operation-resume-apply", moving && state.Phase === "apply-paused");
   el("operation-title").textContent = operationNames[state.Operation];
   el("operation-root").textContent = state.Root || "";
-  show("operation-pause", state.Busy && !state.Pausing && ["indexing", "starting", "files", "folders", "applying"].includes(state.Phase));
+  show("operation-pause", state.Busy && !state.Pausing && ["indexing", "starting", "files", "folders", "applying", "semantic-sort"].includes(state.Phase));
   show("operation-undo", moving && !state.Busy && state.UndoLeft > 0);
   if (state.Busy) {
     operationKey = "";
@@ -628,3 +629,6 @@ async function setMoveLocation(root) {
   if (!selectedMove) return;
   await action("change-location", {id:latest.Job, revision:selectedMove.Revision, index:selectedMove.Index, root});
 }
+
+
+el("semantic-sort").onclick = () => action("semantic-sort", {id:latest.Job,revision:latest.Revision});
