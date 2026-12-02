@@ -577,21 +577,16 @@ function renderComparisonPreview(previews, job, file) {
         content.replaceChildren(image);
       } else {
         const result = await response.json();
-        const paper = document.createElement("div");
-        paper.className = "preview-paper";
-        paper.replaceChildren(...result.Paragraphs.map(paragraph => {
-          const line = document.createElement("p");
-          line.textContent = paragraph.Text;
-          return line;
-        }));
-        content.replaceChildren(paper);
+        renderTextPreview(content, result);
       }
       page = requested;
+      pageNumber.textContent = "Page " + (page + 1);
       next.disabled = false;
     } catch (err) {
-      if (requested <= page || !content.querySelector("img")) content.textContent = err.message || "Preview unavailable.";
+      if (!content.querySelector("img")) content.textContent = err.message || "Preview unavailable.";
+      pageNumber.textContent = "Page " + (page + 1) + " · requested page unavailable";
+      next.disabled = requested > page || !content.querySelector("img");
     } finally {
-      pageNumber.textContent = "Page " + (page + 1);
       previous.disabled = page === 0;
     }
   }
