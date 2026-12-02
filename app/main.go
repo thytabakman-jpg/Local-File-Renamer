@@ -539,6 +539,8 @@ func (a *application) executeHTTPAction(w http.ResponseWriter, r *http.Request, 
 		}
 	case "apply-chosen-names":
 		err = a.applyChosenNames(q.ID, q.ChosenNames)
+	case "semantic-sort":
+		if q.Revision == nil { err = fmt.Errorf("Provide the current proposal revision") } else { err = a.startSemanticSort(q.ID, *q.Revision) }
 	case "change-location":
 		if q.Revision == nil {
 			err = fmt.Errorf("Provide the current proposal revision")
