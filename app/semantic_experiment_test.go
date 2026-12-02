@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"time"
 	"encoding/json"
 	"math"
 	"os"
@@ -50,5 +52,36 @@ func TestSemanticSegmentsAndExplicitChatCommands(t *testing.T){
 	if len(segs)!=3{t.Fatal(segs)}
 	for msg,action:=range map[string]string{"download embedding model":"download_embedding","compare semantic folders for file 12":"compare_semantic_folders"}{
 		if p,ok:=immediateChatPlan(msg);!ok||p.Action!=action{t.Fatal(p,ok)}
+	}
+}
+
+// This optional native integration test uses the pinned, real model and the
+// exact engine extracted from the packaged installer by release CI.
+func TestPackagedRealEmbedding(t *testing.T) {
+	backend := os.Getenv("RENAMER_TEST_PACKAGED_ENGINE")
+	if backend == "" {
+		t.Skip("packaged engine not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	models := t.TempDir()
+	if err := fetchModel(ctx, models, embeddingBase, embeddingResource, 0, func(int64) {}); err != nil {
+		t.Fatal(err)
+	}
+	path, err := verifyEmbeddingModel(ctx, models)
+	if err != nil { t.Fatal(err) }
+	m, err := startEmbeddingModel(ctx, backend, path, filepath.Join(t.TempDir(), "embedding.log"), defaultSettings())
+	if err != nil { t.Fatal(err) }
+	defer m.Close()
+	input := []string{"cognitive behavioural therapy for anxiety and depression", "psychotherapy for anxiety and mood symptoms", "metalworking tools and industrial machine maintenance"}
+	v, err := m.embedSemanticBatch(ctx, input)
+	if err != nil { t.Fatal(err) }
+	dot := func(a, b semanticVector) float64 {
+		var result float64
+		for i := range a { result += float64(a[i])*float64(b[i]) }
+		return result
+	}
+	if dot(v[0], v[1]) <= dot(v[0], v[2]) {
+		t.Fatal("related text did not rank above unrelated text")
 	}
 }
