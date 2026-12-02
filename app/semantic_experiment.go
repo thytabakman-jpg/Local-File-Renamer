@@ -8,21 +8,16 @@ import (
 	"path/filepath"
 )
 
-// The only owner of experiment sequencing. Model-slot acquisition precedes
-// the application lock; neither vector storage nor folder scoring acquires it.
-func (a *application) semanticTask(request context.Context, job string, work func(context.Context,scanSettings,*session)(chatReply,error)) (result chatReply, err error) {
-	select {case a.chat.slot<-struct{}{}:default:return result,errors.New("The local model is busy")}
+// Synchronous comparison/download adapter. Request cancellation reaches the
+// shared application task without cancelling a later unrelated operation.
+func (a *application) semanticTask(request context.Context,job string,work func(context.Context,scanSettings,*session)(chatReply,error))(result chatReply,err error){
+	ctx,s,opts,err:=a.beginSemanticWork("semantic-experiment",job,nil)
+	if err!=nil{return result,err}
 	a.mu.Lock()
-	if a.v.Busy || a.v.Closing || job!="" && (a.s==nil || a.v.Job!=job) {
-		a.mu.Unlock();<-a.chat.slot
-		return result,errors.New("Select the saved run again and pause any active operation")
-	}
-	opts,s:=a.activeSettings(),a.s
-	ctx:=a.begin("semantic-experiment")
 	cancel:=a.cancel
 	a.mu.Unlock()
 	stop:=context.AfterFunc(request,cancel)
-	defer func(){stop();cancel();<-a.chat.slot;a.finish(err)}()
+	defer func(){stop();cancel();a.finishSemanticWork(err,"")}()
 	a.chat.closeModel()
 	return work(ctx,opts,s)
 }

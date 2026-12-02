@@ -310,7 +310,9 @@ func (a *application) startClock(s *session, now time.Time) error {
 	return nil
 }
 
-func (a *application) finish(err error) {
+func (a *application) finish(err error) { a.finishWithMessage(err, "") }
+
+func (a *application) finishWithMessage(err error, message string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.scanActive {
@@ -338,6 +340,8 @@ func (a *application) finish(err error) {
 	}
 	if err != nil && !errors.Is(err, context.Canceled) {
 		a.v.Message = err.Error()
+	} else if err == nil && message != "" {
+		a.v.Message = message
 	}
 	if a.cancel != nil {
 		a.cancel()

@@ -55,7 +55,13 @@ func semanticSortCandidates(ctx context.Context, s *session,
 	}
 	if queryCount==0{return nil,0,nil}
 	if queryCount>semanticSortMaxQueries{return nil,queryCount,fmt.Errorf("More than %d unresolved files have saved text; narrow the scan scope",semanticSortMaxQueries)}
-	profiles,_:=representativeSemanticDocuments(documents)
+	// Only files whose ordinary assessment kept their location support
+	// the reference profiles. Unresolved or proposed moves are not anchors.
+	var anchors []semanticDocument
+	for _,d:=range documents{
+		if s.plans[d.index].Decision=="Location kept"&&s.plans[d.index].Move==nil&&!s.excluded[d.index]{anchors=append(anchors,d)}
+	}
+	profiles,_:=representativeSemanticDocuments(anchors)
 	folders:=map[string]bool{}
 	for _,d:=range profiles{folders[d.member.Folder]=true}
 	if len(folders)<2{return nil,queryCount,nil}
@@ -101,24 +107,23 @@ func (s *session) semanticMoveRecord(p semanticSortProposal) (record,bool) {
 	check:=prior.Inspection
 	check.AIContribution=joinNote(check.AIContribution,"Local semantic folder evidence")
 	reason:=fmt.Sprintf("Semantic review suggestion: %s scored %.3f versus %.3f for the next folder; %d distinct destination members. Review before applying; similarity is not destination correctness.",filepath.Base(p.target.Folder),p.target.Score,p.runnerUp,p.target.Members)
-	d:=decision{Name:filepath.Base(prior.Path),Folder:p.target.Folder,Reason:joinNote(prior.Reason,reason),Inspection:check}
+	d:=decision{Name:filepath.Base(prior.Path),Folder:p.target.Folder,Kind:prior.Kind,Note:prior.Note,Reason:joinNote(prior.Reason,reason),Inspection:check}
 	r:=s.buildMoveSuggestion(i,d,p.query.stamp,true)
 	if r.Move==nil||r.Move.NewFolder{return record{},false}
 	return r,true
 }
 
 func (a *application) startSemanticSort(job string, revision uint64) error {
-	select{case a.chat.slot<-struct{}{}:default:return errors.New("The local model is busy")}
-	a.mu.Lock()
-	s,err:=a.editable(job,revision)
-	if err==nil&&(a.v.Busy||s.manifest.Operation!=scanMove||len(s.plans)!=len(s.manifest.Items)||len(s.moves)!=0||s.applyThrough!=0){
-		err=errors.New("Select a completed Sorter preview before applying or undoing moves")
-	}
-	if err==nil&&!s.settings().Cache.KeepRunEvidence{err=errors.New("Enable Keep searchable sampled evidence in Settings, save the profile and run Sorter again")}
-	if err!=nil{a.mu.Unlock();<-a.chat.slot;return err}
-	opts:=s.settings()
-	ctx:=a.begin("semantic-sort")
-	a.mu.Unlock()
+	ctx,s,opts,err:=a.beginSemanticWork("semantic-sort",job,func(s *session)error{
+		checked,err:=a.editable(job,revision)
+		if err!=nil{return err}
+		if checked!=s||s.manifest.Operation!=scanMove||len(s.plans)!=len(s.manifest.Items)||len(s.moves)!=0||s.applyThrough!=0{
+			return errors.New("Select a completed Sorter preview before applying or undoing moves")
+		}
+		if !s.settings().Cache.KeepRunEvidence{return errors.New("Enable Keep searchable sampled evidence in Settings, save the profile and run Sorter again")}
+		return nil
+	})
+	if err!=nil{return err}
 	go func(){
 		a.chat.closeModel()
 		proposals,count,err:=semanticSortCandidates(ctx,s,func(ctx context.Context,docs []semanticDocument)(map[string]semanticVector,int,int,error){
@@ -135,13 +140,9 @@ func (a *application) startSemanticSort(job string, revision uint64) error {
 			}
 			a.mu.Unlock()
 		}
-		a.finish(err)
-		if err==nil{
-			a.mu.Lock()
-			if a.s==s&&!a.v.Busy{a.v.Message=fmt.Sprintf("Semantic refinement reviewed %d unresolved files and added %d move suggestions. No files were moved.",count,added)}
-			a.mu.Unlock()
-		}
-		<-a.chat.slot
+		message:=""
+		if err==nil{message=fmt.Sprintf("Semantic refinement reviewed %d unresolved files and added %d move suggestions. No files were moved.",count,added)}
+		a.finishSemanticWork(err,message)
 	}()
 	return nil
 }
