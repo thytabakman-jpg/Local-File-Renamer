@@ -2,7 +2,9 @@ name: Windows release candidate
 
 on:
   push:
-    branches: [main, release/4.1]
+    branches: [main, 'release/**']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -157,9 +159,75 @@ jobs:
           go test -count=1 -timeout 6m -run '^TestPackagedRealEmbedding$' -v ./app
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+
+  preservation:
+    name: Preserve prior tested behaviour and audit consolidation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/checkout@v4
+        with:
+          repository: thytabakman-jpg/Take-5
+          ref: dfb9a41d3687e10a2b24143c29c5ceb3a87165ff
+          path: .qualification-tools
+          persist-credentials: false
+      - name: Compile discovery and explicit reference index (review-only)
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import {execFileSync} from 'node:child_process';
+          import {readFileSync} from 'node:fs';
+          import {decompile} from './.qualification-tools/runtime/compile_decompiler.mjs';
+          import {dependency} from './.qualification-tools/runtime/compile_dependencies.mjs';
+          const files={};
+          for(const path of execFileSync('git',['ls-files','-z'],{encoding:'utf8'}).split('\0').filter(Boolean)){
+            if(!/\.(go|js|html|md|css|yml|json|sh|txt)$/.test(path))continue;
+            files['thytabakman-jpg/Local-File-Renamer:'+path]=readFileSync(path,'utf8');
+          }
+          const d=decompile({mode:'discover',files,maxPairs:50000,threshold:.65});
+          console.log(JSON.stringify({files:Object.keys(files).length,exactGroups:d.exactGroups,compared:d.compared,comparisonComplete:d.comparisonComplete,semanticStatus:d.semanticStatus,reviewCandidates:d.candidates.slice(0,15)},null,2));
+          const dep=dependency({before:files,mode:'index',includeIndex:false,repositoryRefs:{'thytabakman-jpg/Local-File-Renamer':'main'}});
+          console.log(JSON.stringify({status:dep.status,indexStats:dep.indexStats,issues:dep.issues,unchecked:dep.unchecked?.slice(0,10)},null,2));
+          JS
+      - name: Compare exact previously released and candidate regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline=$(gh release view --json tagName --jq .tagName)
+          git fetch origin --tags
+          git worktree add --detach "$RUNNER_TEMP/renamer-baseline" "$baseline"
+          (cd "$RUNNER_TEMP/renamer-baseline" && go test -count=1 -json ./...) > "$RUNNER_TEMP/renamer-baseline.jsonl"
+          go test -count=1 -json ./... > "$RUNNER_TEMP/renamer-candidate.jsonl"
+          python - <<'PY'
+          import json, os, pathlib
+          results={}
+          for name in ['baseline','candidate']:
+              path=pathlib.Path(os.environ['RUNNER_TEMP'])/('renamer-'+name+'.jsonl')
+              cases={}
+              for line in path.read_text().splitlines():
+                  e=json.loads(line)
+                  if e.get('Test') and e['Action'] in ('pass','fail','skip'):
+                      cases[e['Package']+':'+e['Test']]=e['Action']
+              results[name]={k for k,v in cases.items() if v=='pass'}
+              print(name,len(results[name]),'passing test identities')
+          missing=sorted(results['baseline']-results['candidate'])
+          print('Previously passing cases not passing in candidate:',missing)
+          assert results['baseline'] and not missing
+          PY
+          for f in app/ui/*.js; do node --check "$f"; done
+
   publish:
     name: Publish verified installer and retire redundant releases
-    needs: [build, native-windows, packaged-windows]
+    needs: [build, native-windows, packaged-windows, preservation]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -196,7 +264,7 @@ jobs:
           else
             gh release create "$tag" LocalFileRenamer-Setup.exe INSTALLER-SHA256.txt SOURCE-COMMIT.txt \
               --target "$GITHUB_SHA" --latest --title "Local File Renamer $RELEASE_VERSION" \
-              --notes "Windows x64 Setup. Source regression, packaged installation, startup, MCP and pinned BGE inference gates passed. Semantic folder comparison remains an experimental read-only feature; this is not a certification of every local hardware configuration or generative model."
+              --notes "Windows x64 Setup. Source regression, packaged installation, startup, MCP and pinned BGE inference gates passed. Semantic refinement adds review proposals only. Real-world correctness and individual hardware compatibility are separate from the release smoke checks."
           fi
           mkdir verified-download
           gh release download "$tag" --pattern 'LocalFileRenamer-Setup.exe' --pattern 'INSTALLER-SHA256.txt' --pattern 'SOURCE-COMMIT.txt' --dir verified-download
@@ -210,7 +278,7 @@ jobs:
             test "$(gh release view v3.1 --json assets --jq '.assets | length')" = 0
             gh release delete v3.1 --yes
           fi
-          for branch in architect/structural-refactor release/3.2 release/3.3 release/3.4 release/3.5; do
+          for branch in architect/structural-refactor release/3.2 release/3.3 release/3.4 release/3.5 "release/$RELEASE_VERSION"; do
             sha=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
             if [ -z "$sha" ]; then continue; fi
             git fetch origin "$branch"
