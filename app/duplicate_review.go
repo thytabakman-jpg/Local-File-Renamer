@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -18,24 +17,6 @@ import (
 type duplicateMember struct {
 	Index int
 	Path  string
-}
-
-var duplicateVersion = regexp.MustCompile(`(?i)(?:^|[ _-]+|[\[(])(?:version|rev|draft|v)[ ._-]*([0-9]+(?:\.[0-9]+)*)[\])]?$`)
-var duplicateCopySuffix = regexp.MustCompile(`(?i)\s*(?:\([0-9]+\)|[ _-]+copy(?:[ _-]*[0-9]+)?)$`)
-
-func duplicateFilenameParts(stem string) (name, version string, copyName bool) {
-	name = stem
-	for {
-		if suffix := duplicateCopySuffix.FindStringIndex(name); suffix != nil {
-			name, copyName = name[:suffix[0]], true
-			continue
-		}
-		match := duplicateVersion.FindStringSubmatchIndex(name)
-		if match == nil || version != "" {
-			return strings.TrimRight(name, " _-"), version, copyName
-		}
-		name, version = name[:match[0]], name[match[2]:match[3]]
-	}
 }
 
 func (s *session) describeDuplicates(plans []record, reason string) duplicateGroup {
