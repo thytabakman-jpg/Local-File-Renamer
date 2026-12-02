@@ -224,7 +224,7 @@ function attachCacheManagement(section) {
   hours.type = "number"; hours.min = "0"; hours.max = "8760"; hours.step = "1"; hours.value = "2160"; hours.required = true;
   row.append(label,hours);
   const help = document.createElement("p");
-  help.textContent = "Global cache setting, independent of scan profiles. Expired entries are removed at app startup or the next new scan. Clearing the cache does not delete source files, saved runs, or installed models.";
+  help.textContent = "Global cache setting, independent of scan profiles. Expired assessment entries and derived semantic vectors are removed when saving retention, at app startup, or before a new scan. Searchable evidence, saved runs, original files, and installed models are retained.";
   const buttons = document.createElement("div");
   buttons.className = "actions";
   let pending = false;

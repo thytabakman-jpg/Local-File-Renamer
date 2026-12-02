@@ -51,3 +51,23 @@ func TestCacheKeySurvivesMoveButNotRename(t *testing.T) {
  if key == stableCachePath(dir,b,false,st) { t.Fatal("distinct file IDs collide") }
  if stableCachePath("",a,false,st) != "" { t.Fatal("disabled cache is enabled") }
 }
+
+// A derived cache is disposable. Persisted run data and unrelated files are not.
+func TestRunVectorRetentionPreservesEvidenceAndJournal(t *testing.T){
+ home:=t.TempDir();run:=filepath.Join(home,"runs","fixture")
+ vectors:=semanticVectorDir(run);evidence:=filepath.Join(run,"searchable-evidence")
+ for _,dir:=range []string{vectors,evidence}{if err:=os.MkdirAll(dir,0700);err!=nil{t.Fatal(err)}}
+ expired:=filepath.Join(vectors,strings.Repeat("a",64)+".json")
+ recent:=filepath.Join(vectors,strings.Repeat("b",64)+".json")
+ protected:=[]string{filepath.Join(run,"manifest.json"),filepath.Join(run,"journal.jsonl"),filepath.Join(evidence,"0.json"),filepath.Join(vectors,"unrelated.txt")}
+ now:=time.Now()
+ for _,path:=range append(append([]string{},protected...),expired,recent){
+  if err:=os.WriteFile(path,[]byte("{}"),0600);err!=nil{t.Fatal(err)}
+ }
+ for _,path:=range append(append([]string{},protected...),expired){
+  if err:=os.Chtimes(path,now.Add(-48*time.Hour),now.Add(-48*time.Hour));err!=nil{t.Fatal(err)}
+ }
+ if err:=pruneRunVectorCaches(home,cachePolicy{24},now);err!=nil{t.Fatal(err)}
+ if _,err:=os.Stat(expired);!os.IsNotExist(err){t.Fatal("expired vector retained",err)}
+ for _,path:=range append(protected,recent){if _,err:=os.Stat(path);err!=nil{t.Fatal("protected file removed",path,err)}}
+}

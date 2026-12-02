@@ -78,7 +78,8 @@ func pruneAssessmentCache(dir string, p cachePolicy, now time.Time) error {
 func pruneConfiguredCache(home string) error {
  p, err := readCachePolicy(home)
  if err != nil { return err }
- return pruneAssessmentCache(filepath.Join(home,"assessment-cache"),p,time.Now())
+ now:=time.Now()
+ return errors.Join(pruneAssessmentCache(filepath.Join(home,"assessment-cache"),p,now),pruneRunVectorCaches(home,p,now))
 }
 
 func clearAssessmentCache(dir string, assessmentsOnly bool) error {
@@ -94,4 +95,29 @@ func clearAssessmentCache(dir string, assessmentsOnly bool) error {
   if err = atomicJSON(path,fields); err != nil { return err }
   return os.Chtimes(path,info.ModTime(),info.ModTime())
  })
+}
+
+// Run-scoped vectors are reproducible derived data. Apply the same retention
+// policy as assessment caches, never to searchable evidence, journal or backups.
+func pruneRunVectorCaches(home string,p cachePolicy,now time.Time)error{
+ if !p.valid(){return errors.New("Invalid cache retention")}
+ if p.RetentionHours==0{return nil}
+ root:=filepath.Join(home,"runs")
+ if err:=checkLocalDataDirectory(root,false);err!=nil{
+  if errors.Is(err,os.ErrNotExist){return nil};return err
+ }
+ entries,err:=os.ReadDir(root)
+ if err!=nil{return err}
+ var failures []error
+ for _,entry:=range entries{
+  if !entry.IsDir(){continue}
+  run:=filepath.Join(root,entry.Name())
+  if err=checkLocalDataDirectory(run,false);err!=nil{failures=append(failures,err);continue}
+  info,err:=os.Lstat(filepath.Join(run,"manifest.json"))
+  if errors.Is(err,os.ErrNotExist){continue}
+  if err!=nil{failures=append(failures,err);continue}
+  if !info.Mode().IsRegular()||linked(info){continue}
+  if err=pruneAssessmentCache(semanticVectorDir(run),p,now);err!=nil{failures=append(failures,err)}
+ }
+ return errors.Join(failures...)
 }
