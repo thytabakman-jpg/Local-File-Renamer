@@ -347,10 +347,16 @@ async function loadFilePreview(row, page = 0) {
   const request = new AbortController();
   previewRequest = request;
   const target = el("file-visual");
-  target.textContent = "Loading preview…";
-  show("preview-pages", false);
-  show("open-pdf", false);
   const ext = leaf(row.From).split(".").at(-1).toLowerCase();
+  const retainPage = ext === "pdf" && previewURL && target.querySelector("img");
+  if (!retainPage) {
+    target.textContent = "Loading preview…";
+    show("preview-pages", false);
+    previewPage = 0;
+  } else {
+    el("file-prev").disabled = el("file-next").disabled = true;
+  }
+  show("open-pdf", false);
   try {
     const query = new URLSearchParams({job:latest.Job, index:row.Index, page});
     const response = await fetch("/api/file-preview?" + query, {signal:request.signal,cache:"no-store"});
@@ -372,28 +378,19 @@ async function loadFilePreview(row, page = 0) {
     } else {
       const documentPreview = await response.json();
       if (detailKey !== key || request.signal.aborted) return;
-      const caption = document.createElement("small");
-      caption.textContent = documentPreview.Label;
-      const paper = document.createElement("div");
-      paper.className = "preview-paper";
-      for (const paragraph of documentPreview.Paragraphs) {
-        const line = document.createElement(paragraph.Style === "title" ? "h3" : paragraph.Style === "heading" ? "h4" : "p");
-        line.textContent = paragraph.Text;
-        paper.append(line);
-      }
-      target.replaceChildren(caption,paper);
+      renderTextPreview(target, documentPreview);
     }
     previewPage = page;
   } catch (err) {
     if (detailKey === key && !request.signal.aborted) {
-      target.textContent = err.message;
       show("open-pdf", ext === "pdf");
-      if (page > 0 && ext === "pdf") {
-        previewPage = page;
-        el("file-page").textContent = "Page " + (page + 1);
+      if (retainPage) {
+        el("file-page").textContent = "Page " + (previewPage + 1) + " · requested page unavailable";
         show("preview-pages",true);
-        el("file-prev").disabled = false;
-        el("file-next").disabled = true;
+        el("file-prev").disabled = previewPage === 0;
+        el("file-next").disabled = page > previewPage;
+      } else {
+        target.textContent = err.message;
       }
     }
   }

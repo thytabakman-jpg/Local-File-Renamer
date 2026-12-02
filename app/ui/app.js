@@ -7,7 +7,7 @@ const phases = {
   files: "Reading files", folders: "Checking folders", paused: "Scan paused",
   preview: "Preview ready", applying: "Applying changes", metadata: "Repairing metadata", "apply-paused": "Apply paused", "legacy-paused": "Previous scan paused",
   complete: "Complete", reassessing: "Reassessing files", download: "Downloading model", undo: "Undoing changes",
-  "undo-paused": "Undo paused", undone: "Changes undone", "semantic-experiment": "Semantic experiment"
+  "undo-paused": "Undo paused", undone: "Changes undone", "semantic-experiment": "Semantic comparison", "semantic-sort": "Refining unresolved locations"
 };
 let latest = {};
 let lastJob = "";
@@ -224,7 +224,7 @@ function attachCacheManagement(section) {
   hours.type = "number"; hours.min = "0"; hours.max = "8760"; hours.step = "1"; hours.value = "2160"; hours.required = true;
   row.append(label,hours);
   const help = document.createElement("p");
-  help.textContent = "Global cache setting, independent of scan profiles. Expired entries are removed at app startup or the next new scan. Clearing the cache does not delete source files, saved runs, or installed models.";
+  help.textContent = "Global cache setting, independent of scan profiles. Expired assessment entries and derived semantic vectors are removed when saving retention, at app startup, or before a new scan. Searchable evidence, saved runs, original files, and installed models are retained.";
   const buttons = document.createElement("div");
   buttons.className = "actions";
   let pending = false;
@@ -484,7 +484,7 @@ function render(s) {
   const chosenOperation = el("scan-operation").value;
   const partial = el("partial").checked || !s.ModelReady || scanProfile?.effective.ai.invoke === "never";
   const differentFolder = hadWork && folderKey(el("folder").value) !== folderKey(s.Root);
-  const scanning = ["indexing", "starting", "files", "folders", "reassessing", "undo", "applying", "metadata", "semantic-experiment"].includes(s.Phase);
+  const scanning = ["indexing", "starting", "files", "folders", "reassessing", "undo", "applying", "metadata", "semantic-experiment", "semantic-sort"].includes(s.Phase);
 
   el("phase").textContent = startFailed ? "Scan failed" : s.Pausing ? "Pausing…" : (phases[s.Phase] || s.Phase);
   notice(actionMessage || (startFailed && s.StartError) || s.Message || (s.Phase === "legacy-paused" ? "Start a new scan to review changes from this folder." : ""));

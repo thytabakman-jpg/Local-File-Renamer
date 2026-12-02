@@ -153,13 +153,19 @@ var skipImagesText = regexp.MustCompile(`(?i)\b(?:skip|exclude|ignore|without|no
 
 func immediateChatPlan(message string) (chatPlan, bool) {
 	lower := strings.ToLower(message)
+	if strings.TrimSpace(lower) == "refine unresolved moves semantically" {
+		return chatPlan{Action: "semantic_sort"}, true
+	}
 	if strings.TrimSpace(lower) == "download embedding model" {
 		return chatPlan{Action: "download_embedding"}, true
 	}
 	if strings.HasPrefix(lower, "compare semantic folders for file ") {
 		return chatPlan{Action: "compare_semantic_folders", Query: strings.TrimSpace(message[len("compare semantic folders for file "):])}, true
 	}
-	if strings.HasPrefix(lower, "search indexed files for ") {
+	if strings.HasPrefix(lower,"check references to file ") {
+        return chatPlan{Action:"check_file_references",Query:strings.TrimSpace(message[len("check references to file "):])},true
+    }
+    if strings.HasPrefix(lower, "search indexed files for ") {
 		return chatPlan{Action:"search_run_evidence", Query: strings.TrimSpace(message[len("search indexed files for "):])}, true
 	}
 	for _, prefix := range []string{"search online for ", "search the web for ", "look up online "} {
@@ -396,13 +402,20 @@ func (a *application) executeChat(ctx context.Context, plan chatPlan, folder str
 	v := a.snapshot()
 	response := chatReply{}
 	switch plan.Action {
+	case "semantic_sort":
+		if err := a.startSemanticSort(v.Job,v.Revision); err != nil { return response, err }
+		return chatReply{Message:"Semantic refinement started. Review new move suggestions after it completes; no files will be moved automatically."},nil
 	case "download_embedding":
 		return a.downloadEmbedding(ctx)
 	case "compare_semantic_folders":
 		index, err := strconv.Atoi(plan.Query)
 		if err != nil || index < 0 { return response, errors.New("Use: compare semantic folders for file N, where N is the saved run's file index") }
 		return a.compareSemanticFolders(ctx, v.Job, index)
-	case "search_run_evidence":
+	case "check_file_references":
+        index,err:=strconv.Atoi(plan.Query)
+        if err!=nil||index<0{return response,errors.New("Use: check references to file N, where N is the saved run's file index")}
+        return a.checkFileReferences(ctx,v.Job,index)
+    case "search_run_evidence":
 		return a.searchRunEvidence(ctx, v.Job, plan.Query)
 	case "search":
 		if err := a.requireOnline(); err != nil {

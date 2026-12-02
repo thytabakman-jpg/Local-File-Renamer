@@ -6,6 +6,7 @@
   <title>Local File Renamer</title>
   <link rel="icon" href="/icon.png" type="image/png">
   <link rel="stylesheet" href="/style.css">
+  <script src="/preview.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/operations.js" defer></script>
   <script src="/review.js" defer></script>
@@ -125,6 +126,7 @@
         <p id="operation-status" role="status"></p>
         <button id="retry-operation-results" class="secondary" type="button" hidden>Retry loading results</button>
         <div id="move-results" hidden>
+          <section class="review-detail"><h3>Semantic refinement</h3><p class="run-hint">Compare unresolved files with representative folder contents using the local embedding model. Enable saved searchable evidence before scanning and download the embedding model in Local chat first. Existing proposals are preserved; new moves require approval.</p><button id="semantic-sort" type="button" class="secondary">Refine unresolved moves semantically</button></section>
           <section class="review-detail" aria-labelledby="move-destination">
             <h3 id="move-destination"></h3>
             <p id="move-folder-note" class="run-hint"></p>

@@ -299,6 +299,9 @@ func (a *application) bridgeAction(cmd bridgeCommand) (any, error) {
 			return nil, errors.New("Provide the assessed file index and current revision")
 		}
 		err = a.changeLocation(cmd.Job, revision(), *cmd.Index, cmd.Destination)
+	case "semantic_sort":
+		if !cmd.Authorized || cmd.Revision == nil || cmd.Job == "" { return nil, errors.New("Semantic refinement requires an approved run and its current revision") }
+		err = a.startSemanticSort(cmd.Job, revision())
 	case "reassess":
 		if cmd.Revision == nil {
 			return nil, errors.New("Provide the current proposal revision")
@@ -315,7 +318,7 @@ func (a *application) bridgeAction(cmd bridgeCommand) (any, error) {
 		response, err = a.diagnostic(cmd.Job, cmd.IncludeNames)
 	case "pause":
 		a.mu.Lock()
-		if a.scanActive || a.v.Phase == "indexing" {
+		if a.scanActive || a.v.Phase == "indexing" || a.v.Phase == "semantic-sort" || a.v.Phase == "semantic-experiment" {
 			a.pauseLocked()
 		} else {
 			err = errors.New("No active scan to pause")
@@ -380,6 +383,7 @@ func bridgeToolList() []map[string]any {
 		bridgeTool("update_rules", "Save complete naming options at their current rule revision. New scans and explicit reassessments use the updated rules.", map[string]any{"revision": integer, "rules": rules}, "revision", "rules"),
 		bridgeTool("correct", "Correct a classification or a proposed basename in an assessed, unapplied item. A classification-only correction clears the proposal until reassessment.", map[string]any{"job": str, "revision": integer, "index": integer, "classification": map[string]any{"type": "string", "enum": classifications}, "filename": str}, "job", "revision", "index"),
 		bridgeTool("change_location", "Revise a file’s proposed destination inside the scan root. An empty destination keeps the current folder. This edits the proposal only.", map[string]any{"job": str, "revision": integer, "index": integer, "destination": str}, "job", "revision", "index"),
+		bridgeTool("semantic_sort", "Refine unresolved Sorter rows using saved local semantic evidence. Changes review proposals only; never applies a move. Requires the current run revision and user authorization.", map[string]any{"job": str,"revision":integer,"authorized":flag},"job","revision","authorized"),
 		bridgeTool("reassess", "Use cached evidence for assessed file indices, or a group keyed by classification, extension or decision. refresh_assessment requests fresh inference if needed.", map[string]any{"job": str, "revision": integer, "indices": indices, "group": map[string]any{"type": "string", "enum": []string{"classification", "extension", "decision"}}, "value": str, "refresh_assessment": flag}, "job", "revision"),
 		bridgeTool("apply", "Apply authorised indices, optionally overriding Move destinations, or apply an explicitly approved exact duplicate plan_id. Retry that plan with its original revision. Use resume_saved_selection for a saved move or rename selection.", map[string]any{"job": str, "revision": integer, "indices": indices, "plan_id": str, "destinations": map[string]any{"type": "array",
 			"items": toolSchema(map[string]any{"index": integer, "destination": str}, "index", "destination")}, "resume_saved_selection": flag, "authorized": flag}, "job", "revision", "authorized"),

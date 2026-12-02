@@ -20,13 +20,14 @@ el("retry-operation-results").onclick = () => {
 
 async function updateOperationReview(state) {
   const moving = state.Operation === "move";
+  el("semantic-sort").disabled = state.Busy || state.Done !== state.Total || !["preview","complete"].includes(state.Phase) || state.Moved > 0 || state.UndoLeft > 0;
   show("prototype-move-rail", moving && !state.Busy);
   show("prototype-duplicate-nav", !moving);
   el("prototype-operation-phase").textContent = phases[state.Phase] || state.Phase;
   show("operation-resume-apply", moving && state.Phase === "apply-paused");
   el("operation-title").textContent = operationNames[state.Operation];
   el("operation-root").textContent = state.Root || "";
-  show("operation-pause", state.Busy && !state.Pausing && ["indexing", "starting", "files", "folders", "applying"].includes(state.Phase));
+  show("operation-pause", state.Busy && !state.Pausing && ["indexing", "starting", "files", "folders", "applying", "semantic-sort"].includes(state.Phase));
   show("operation-undo", moving && !state.Busy && state.UndoLeft > 0);
   if (state.Busy) {
     operationKey = "";
@@ -576,21 +577,16 @@ function renderComparisonPreview(previews, job, file) {
         content.replaceChildren(image);
       } else {
         const result = await response.json();
-        const paper = document.createElement("div");
-        paper.className = "preview-paper";
-        paper.replaceChildren(...result.Paragraphs.map(paragraph => {
-          const line = document.createElement("p");
-          line.textContent = paragraph.Text;
-          return line;
-        }));
-        content.replaceChildren(paper);
+        renderTextPreview(content, result);
       }
       page = requested;
+      pageNumber.textContent = "Page " + (page + 1);
       next.disabled = false;
     } catch (err) {
-      if (requested <= page || !content.querySelector("img")) content.textContent = err.message || "Preview unavailable.";
+      if (!content.querySelector("img")) content.textContent = err.message || "Preview unavailable.";
+      pageNumber.textContent = "Page " + (page + 1) + " · requested page unavailable";
+      next.disabled = requested > page || !content.querySelector("img");
     } finally {
-      pageNumber.textContent = "Page " + (page + 1);
       previous.disabled = page === 0;
     }
   }
@@ -628,3 +624,6 @@ async function setMoveLocation(root) {
   if (!selectedMove) return;
   await action("change-location", {id:latest.Job, revision:selectedMove.Revision, index:selectedMove.Index, root});
 }
+
+
+el("semantic-sort").onclick = () => action("semantic-sort", {id:latest.Job,revision:latest.Revision});

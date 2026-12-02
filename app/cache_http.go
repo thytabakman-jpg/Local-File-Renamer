@@ -31,6 +31,7 @@ func (a *application) registerCacheRoutes(mux *http.ServeMux, auth func(http.Res
   case "set-retention":
    if q.RetentionHours == nil || !(cachePolicy{*q.RetentionHours}).valid() { http.Error(w,"Retention must be 0 to 8760 hours (0 keeps entries indefinitely)",400); return }
    err = atomicJSON(filepath.Join(a.home,"cache-policy.json"),cachePolicy{*q.RetentionHours})
+   if err == nil { err = pruneConfiguredCache(a.home) }
   case "clear-all":
    err = clearAssessmentCache(dir,false)
   case "clear-assessments":

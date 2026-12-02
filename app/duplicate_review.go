@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -18,24 +17,6 @@ import (
 type duplicateMember struct {
 	Index int
 	Path  string
-}
-
-var duplicateVersion = regexp.MustCompile(`(?i)(?:^|[ _-]+|[\[(])(?:version|rev|draft|v)[ ._-]*([0-9]+(?:\.[0-9]+)*)[\])]?$`)
-var duplicateCopySuffix = regexp.MustCompile(`(?i)\s*(?:\([0-9]+\)|[ _-]+copy(?:[ _-]*[0-9]+)?)$`)
-
-func duplicateFilenameParts(stem string) (name, version string, copyName bool) {
-	name = stem
-	for {
-		if suffix := duplicateCopySuffix.FindStringIndex(name); suffix != nil {
-			name, copyName = name[:suffix[0]], true
-			continue
-		}
-		match := duplicateVersion.FindStringSubmatchIndex(name)
-		if match == nil || version != "" {
-			return strings.TrimRight(name, " _-"), version, copyName
-		}
-		name, version = name[:match[0]], name[match[2]:match[3]]
-	}
 }
 
 func (s *session) describeDuplicates(plans []record, reason string) duplicateGroup {
@@ -181,21 +162,11 @@ func (a *application) compareDuplicateFiles(ctx context.Context, job string, fir
 		return duplicateComparison{"Different text samples", "The samples differ. A complete content comparison is unavailable.", "Needs your judgment"}, nil
 	case ltext == rtext:
 		if strings.EqualFold(extension(left.Path), extension(right.Path)) {
-			return duplicateComparison{"Matching complete text", "The complete text matches after normalizing line endings. This is an advisory comparison.", "Keep one"}, nil
+			return duplicateComparison{"Matching complete text", "The complete text matches after normalizing line endings. This is advisory; formatting, encoding and metadata may differ.", "Needs your judgment"}, nil
 		}
 		return duplicateComparison{"Matching complete text", "The text matches, and the files use different formats.", "Needs your judgment"}, nil
 	}
-	leftWords, rightWords := strings.Fields(strings.ToLower(ltext)), strings.Fields(strings.ToLower(rtext))
-	shared := duplicateTextOverlap(leftWords, rightWords)
-	_, lv, _ := duplicateFilenameParts(baseName(filepath.Base(left.Path)))
-	_, rv, _ := duplicateFilenameParts(baseName(filepath.Base(right.Path)))
-	if lv != "" && rv != "" && compareVersionNumbers(lv, rv) != 0 && shared >= .35 {
-		return duplicateComparison{"Different complete text", "The complete texts share passages and the filenames carry different version labels.", "Keep both as versions"}, nil
-	}
-	if shared < .10 && min(len(leftWords), len(rightWords)) >= 5 {
-		return duplicateComparison{"Different complete text", "The full texts have little shared wording.", "Keep both as distinct files"}, nil
-	}
-	return duplicateComparison{"Different complete text", "The full texts differ. There is insufficient evidence to establish how they are related.", "Needs your judgment"}, nil
+	return classifyCompleteTextRelationship(left.Path,right.Path,ltext,rtext),nil
 }
 
 // Complete comparison is limited to bounded, valid UTF-8 text files. Document
@@ -230,28 +201,6 @@ func comparisonText(ctx context.Context, root *os.Root, rootPath string, plan re
 		}
 	}
 	return duplicateText(plan.Path, before), false, nil
-}
-
-// A shared three-word sequence is stronger revision evidence than a shared word.
-func duplicateTextOverlap(left, right []string) float64 {
-	sequences := func(words []string) map[[3]string]bool {
-		seen := make(map[[3]string]bool)
-		for i := 2; i < len(words); i++ {
-			seen[[3]string{words[i-2], words[i-1], words[i]}] = true
-		}
-		return seen
-	}
-	l, r := sequences(left), sequences(right)
-	if len(l) == 0 || len(r) == 0 {
-		return 0
-	}
-	shared := 0
-	for sequence := range l {
-		if r[sequence] {
-			shared++
-		}
-	}
-	return float64(shared) / float64(min(len(l), len(r)))
 }
 
 type duplicateSelection struct {
