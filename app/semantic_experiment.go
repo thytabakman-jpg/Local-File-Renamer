@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
-	"strings"
 )
 
 // The only owner of experiment sequencing. Model-slot acquisition precedes
@@ -38,13 +36,6 @@ func (a *application) downloadEmbedding(ctx context.Context) (chatReply,error) {
 		if _,err:=verifyEmbeddingModel(ctx,a.modelDir);err!=nil{return chatReply{},err}
 		return chatReply{Message:"The 67.3 MB BGE embedding model was downloaded and verified. Use it for local Sorter refinement or folder comparison."},nil
 	})
-}
-
-type semanticDocument struct {
-	member semanticMember
-	index int
-	stamp stamp
-	segments []string
 }
 
 // Shared run-scoped embedding cache and pinned-model inference.
@@ -88,31 +79,19 @@ func (a *application) compareSemanticFolders(ctx context.Context,job string,inde
 	if job==""{return chatReply{},errors.New("Select a saved run first")}
 	return a.semanticTask(ctx,job,func(ctx context.Context,opts scanSettings,s *session)(chatReply,error){
 		if err:=checkLocalDataDirectory(s.evidenceDir(),false);err!=nil{return chatReply{},errors.New("This run has no accessible searchable evidence; enable saved evidence and scan first")}
-		target,path,state:=s.currentRunEvidence(index)
+		query,state:=s.semanticDocumentAt(index)
 		if state!=""{return chatReply{},fmt.Errorf("Selected file evidence is %s",state)}
-		query:=semanticDocument{member:semanticMember{FileID:target.FileID,Path:path,Folder:filepath.Dir(path)},index:index,stamp:target.Stamp,segments:semanticSegments(target.Evidence)}
-		if len(query.segments)==0{return chatReply{},errors.New("Selected file has no usable text sample")}
-		missing,stale,unreadable,empty,excluded,unsampled:=0,0,0,0,0,0
+		missing,stale,unreadable,empty,excluded:=0,0,0,0,0
 		var candidates []semanticDocument
 		for i:=0;i<s.fileCount;i++{
 			if err:=ctx.Err();err!=nil{return chatReply{},err}
-			rec,path,state:=s.currentRunEvidence(i)
-			switch state{case "missing":missing++;continue;case "stale":stale++;continue;case "unreadable":unreadable++;continue}
-			if rec.FileID==query.member.FileID{excluded++;continue}
-			segments:=semanticSegments(rec.Evidence);if len(segments)==0{empty++;continue}
-			candidates=append(candidates,semanticDocument{member:semanticMember{FileID:rec.FileID,Path:path,Folder:filepath.Dir(path)},index:i,stamp:rec.Stamp,segments:segments})
+			d,state:=s.semanticDocumentAt(i)
+			switch state{case "missing":missing++;continue;case "stale":stale++;continue;case "unreadable":unreadable++;continue;case "empty":empty++;continue}
+			if d.member.FileID==query.member.FileID{excluded++;continue}
+			candidates=append(candidates,d)
 		}
-		sort.Slice(candidates,func(i,j int)bool{return candidates[i].member.Path<candidates[j].member.Path})
-		docs:=[]semanticDocument{query}
-		counts:=map[string]int{};seen:=map[string]bool{};sampleSignatures:=map[string]bool{}
-		for _,d:=range candidates{
-			k:=d.member.Folder+"\x00"+d.member.FileID
-			// Identical sampled inputs cannot inflate one folder's profile. This
-			// does not establish whole-file equivalence or authorize recycling.
-			sampleKey:=d.member.Folder+"\x00"+semanticInputKey(strings.Join(d.segments,"\x00"))
-			if seen[k] || sampleSignatures[sampleKey] || counts[d.member.Folder]>=maxFolderSamples{unsampled++;continue}
-			seen[k]=true;sampleSignatures[sampleKey]=true;counts[d.member.Folder]++;docs=append(docs,d)
-		}
+		profiles,unsampled:=representativeSemanticDocuments(candidates)
+		docs:=append([]semanticDocument{query},profiles...)
 		if len(docs)<2{return chatReply{},errors.New("No distinct folder member has usable current evidence")}
 		vectors,cached,generated,err:=a.embedSemanticDocuments(ctx,opts,s,docs)
 		if err!=nil{return chatReply{},err}
@@ -121,13 +100,12 @@ func (a *application) compareSemanticFolders(ctx context.Context,job string,inde
 		members:=make([]semanticMember,0,len(docs)-1)
 		for i,d:=range docs{
 			if err:=ctx.Err();err!=nil{return chatReply{},err}
-			rec,path,state:=s.currentRunEvidence(d.index)
-			if state!="" || path!=d.member.Path || rec.Stamp!=d.stamp{
+			current,ok:=admitSemanticVectors(s,d,vectors)
+			if !ok{
 				if i==0{return chatReply{},errors.New("Selected file changed during semantic comparison")}
 				stale++;continue
 			}
-			for _,text:=range d.segments{d.member.Vectors=append(d.member.Vectors,vectors[semanticInputKey(text)])}
-			if i==0{query.member=d.member}else{members=append(members,d.member)}
+			if i==0{query.member=current.member}else{members=append(members,current.member)}
 		}
 		scores:=rankSemanticFolders(query.member,members)
 		if len(scores)==0{return chatReply{},errors.New("No current folder profiles remain")}
@@ -135,11 +113,11 @@ func (a *application) compareSemanticFolders(ctx context.Context,job string,inde
 		groups:=make([]chatResultGroup,0,min(10,len(scores)))
 		for _,score:=range scores[:min(10,len(scores))]{
 			label:=fmt.Sprintf("%s: %.3f similarity (%d distinct members)",rel(score.Folder),score.Score,score.Members)
-			if score.Folder==query.member.Folder{label+=" [current folder]"}
+			if samePath(score.Folder,query.member.Folder){label+=" [current folder]"}
 			group:=chatResultGroup{Label:label}
 			for _,w:=range score.Witnesses{group.Files=append(group.Files,rel(w))}
 			groups=append(groups,group)
 		}
-		return chatReply{Message:fmt.Sprintf("Experimental comparison for %s (file %d): %d folders; %d admitted representative members; %d reused and %d newly embedded text segments. Excluded: %d missing, %d stale, %d unreadable, %d without text, %d self/identity matches, %d duplicate or unsampled members. Showing up to 10 folders. No move was proposed or made. Similarity is not destination correctness.",rel(query.member.Path),index,len(scores),len(members),cached,generated,missing,stale,unreadable,empty,excluded,unsampled),Groups:groups},nil
+		return chatReply{Message:fmt.Sprintf("Semantic comparison for %s (file %d): %d folders; %d admitted representative members; %d reused and %d newly embedded text segments. Excluded: %d missing, %d stale, %d unreadable, %d without text, %d self/identity matches, %d duplicate or unsampled members. Showing up to 10 folders. No move was proposed or made. Similarity is not destination correctness.",rel(query.member.Path),index,len(scores),len(members),cached,generated,missing,stale,unreadable,empty,excluded,unsampled),Groups:groups},nil
 	})
 }

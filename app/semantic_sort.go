@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"sort"
 	"strings"
 )
 
@@ -37,16 +36,11 @@ func semanticSortWinner(query semanticMember, scores []semanticFolderScore) (sem
 	return best, runner, true
 }
 
-func semanticDocumentCurrent(s *session, d semanticDocument) bool {
-	rec, path, state := s.currentRunEvidence(d.index)
-	return state == "" && samePath(path,d.member.Path) && rec.Stamp == d.stamp &&
-		rec.FileID == d.member.FileID && strings.Join(semanticSegments(rec.Evidence),"\x00") == strings.Join(d.segments,"\x00")
-}
-
 // Use the saved opted-in evidence. Collect and embed once for all unresolved
 // rows; preserve ordinary lexical and generative proposals.
 func semanticSortCandidates(ctx context.Context, s *session,
 	embed func(context.Context, []semanticDocument)(map[string]semanticVector,int,int,error)) ([]semanticSortProposal,int,error) {
+	if err:=checkLocalDataDirectory(s.evidenceDir(),false);err!=nil{return nil,0,errors.New("Saved searchable evidence is unavailable; enable it and run Sorter again")}
 	if s.fileCount > semanticSortMaxFiles {
 		return nil,0,fmt.Errorf("Semantic refinement is limited to %d file entries per run; narrow the scan scope",semanticSortMaxFiles)
 	}
@@ -54,42 +48,22 @@ func semanticSortCandidates(ctx context.Context, s *session,
 	queryCount := 0
 	for i:=0;i<s.fileCount;i++ {
 		if err:=ctx.Err();err!=nil{return nil,0,err}
-		rec,path,state:=s.currentRunEvidence(i)
+		d,state:=s.semanticDocumentAt(i)
 		if state!=""{continue}
-		segments:=semanticSegments(rec.Evidence)
-		if len(segments)==0{continue}
 		if semanticSortEligible(s,i){queryCount++}
-		documents=append(documents,semanticDocument{member:semanticMember{FileID:rec.FileID,Path:path,Folder:filepath.Dir(path)},index:i,stamp:rec.Stamp,segments:segments})
+		documents=append(documents,d)
 	}
 	if queryCount==0{return nil,0,nil}
 	if queryCount>semanticSortMaxQueries{return nil,queryCount,fmt.Errorf("More than %d unresolved files have saved text; narrow the scan scope",semanticSortMaxQueries)}
-	sort.Slice(documents,func(i,j int)bool{return documents[i].member.Path<documents[j].member.Path})
-	counts:=map[string]int{}
-	seen:=map[string]bool{}
-	samples:=map[string]bool{}
-	var profiles []semanticDocument
-	for _,d:=range documents{
-		identity:=d.member.Folder+"\x00"+d.member.FileID
-		signature:=d.member.Folder+"\x00"+semanticInputKey(strings.Join(d.segments,"\x00"))
-		if seen[identity]||samples[signature]||counts[d.member.Folder]>=maxFolderSamples{continue}
-		seen[identity],samples[signature]=true,true
-		counts[d.member.Folder]++
-		profiles=append(profiles,d)
-	}
-	if len(counts)<2{return nil,queryCount,nil}
+	profiles,_:=representativeSemanticDocuments(documents)
+	folders:=map[string]bool{}
+	for _,d:=range profiles{folders[d.member.Folder]=true}
+	if len(folders)<2{return nil,queryCount,nil}
 	docs:=append([]semanticDocument(nil),profiles...)
 	for _,d:=range documents{if semanticSortEligible(s,d.index){docs=append(docs,d)}}
 	vectors,_,_,err:=embed(ctx,docs)
 	if err!=nil{return nil,queryCount,err}
-	fill:=func(d semanticDocument)(semanticDocument,bool){
-		if !semanticDocumentCurrent(s,d){return d,false}
-		for _,input:=range d.segments{
-			v,ok:=vectors[semanticInputKey(input)]
-			if !ok||len(v)!=embeddingDimension{return d,false}
-			d.member.Vectors=append(d.member.Vectors,v)
-		}
-		return d,true
-	}
+	fill:=func(d semanticDocument)(semanticDocument,bool){return admitSemanticVectors(s,d,vectors)}
 	var admitted []semanticDocument
 	for _,d:=range profiles{if m,ok:=fill(d);ok{admitted=append(admitted,m)}}
 	var proposals []semanticSortProposal
