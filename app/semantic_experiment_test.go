@@ -84,4 +84,5 @@ func TestPackagedRealEmbedding(t *testing.T) {
 	if dot(v[0], v[1]) <= dot(v[0], v[2]) {
 		t.Fatal("related text did not rank above unrelated text")
 	}
+	evaluatePackagedFolderRanking(t,ctx,m)
 }
