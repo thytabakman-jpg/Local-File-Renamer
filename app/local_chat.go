@@ -300,7 +300,14 @@ func (a *application) buildChatPlan(ctx context.Context, req chatRequest) (chatP
 			slices.Sort(keys)
 			settingLabels = strings.Join(keys, ", ")
 		}
-		data, _ := json.Marshal(map[string]string{"setting_labels": settingLabels, "request": req.Message, "selected_folder": req.Folder, "scan_folder": chars(current, 700), "scan_type": string(req.Operation), "recent_runs": chatHistory(recent), "recent_conversation": history})
+		// Keep the latest proposal context when the conservative byte-count
+		// fallback reduces the budget, particularly with long Windows paths.
+		// Older run listings are less relevant than the current conversation.
+		runHistory := chatHistory(recent)
+		if budget < 1500 {
+			runHistory = chars(runHistory, max(0, budget/3))
+		}
+		data, _ := json.Marshal(map[string]string{"setting_labels": settingLabels, "request": req.Message, "selected_folder": req.Folder, "scan_folder": chars(current, min(700, max(0, budget/3))), "scan_type": string(req.Operation), "recent_runs": runHistory, "recent_conversation": history})
 		return string(data)
 	}, nil, chatSchema, 768, time.Duration(opts.AI.TimeoutSeconds)*time.Second, func(s string) error {
 		if err := json.Unmarshal([]byte(s), &plan); err != nil || plan.Action == "" {
