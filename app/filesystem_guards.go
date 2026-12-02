@@ -90,3 +90,8 @@ func actualSpelling(path string) bool {
 	}
 	return false
 }
+
+func within(parent, path string) bool {
+	r, err := filepath.Rel(parent, path)
+	return err == nil && (r == "." || (r != ".." && !strings.HasPrefix(r, ".."+string(os.PathSeparator))))
+}

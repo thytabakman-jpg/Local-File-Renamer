@@ -141,7 +141,7 @@ All paths below are repository-relative.
 | Workflow | Follow these files in order |
 | --- | --- |
 | Start or resume a scan | `app/ui/operations.js` → `app/main.go` / `app/bridge.go` → `app/scan_setup.go` (`launchScan`, `startLocked`, `resumeLocked`, `scanInventory`) → `app/app.go` (`run`) |
-| Assess a file | `app/worker.go` (`prepareEvidence`, `inspectPrepared`, `finalizeInspectionDecision`) → extraction, classification, naming and model helpers → `app/journal.go` |
+| Assess a file | `app/worker.go` (`prepareEvidence`, `inspectPrepared`, `finalizeInspectionDecision`) → extraction, classification, naming and model helpers → journal persistence and transaction owners |
 | Review or change a proposal | `app/ui/review.js` → HTTP/MCP adapter → `app/review_preview.go` for queries/previews; `app/flagged_review.go` for recommendations and recycling; `app/control.go` for corrections/reassessment |
 | Apply or undo renames | HTTP/MCP adapter → `app/apply_all.go` for selection and revision checks → `app/journal.go` for filesystem changes and durable records; `app/control.go` for undo entry points |
 | Plan and apply moves | `app/move_assessment.go` for per-file assessment and proposal creation → `app/sorting.go` for destination scoring → `app/move_batch.go` for batch preflight, overrides and folder preparation → `app/journal.go` |
@@ -157,9 +157,9 @@ Use this map before changing functionality. Locate the operational owner first; 
 
 | Responsibility | Authoritative implementation locations |
 | --- | --- |
-| Application lifecycle, scan orchestration and shared view | `app.go` |
+| Application construction, lifecycle, scan orchestration and shared view | `app.go`, `operation_lifecycle.go`, `scan_runner.go`, `session_view.go` |
 | Scan configuration, scope, inventory and start/resume | `scan_setup.go`; `scan_operations.go` owns operation result queries and duplicate scanning |
-| Evidence collection, OCR, model assessment and final decision | `worker.go`, `extract.go`, `ocr*.go`, `media*.go`, `scan_model.go`, `model.go`, `cache.go`, `online.go` |
+| Evidence preparation, OCR, model assessment and final decision | `evidence_prepare.go`, `worker.go`, `proposal_build.go`, `extract.go`, `ocr*.go`, `media*.go`, `scan_model.go`, `model.go`, `cache.go`, `online.go` |
 | Classification, filename rules and document-specific naming | `classification.go`, `naming.go`, `rules.go`, `title_style.go`, `article_front_matter.go`, `image_names.go`, `versions.go` |
 | Apply rename selections, revision checks and locking | `apply_all.go`; correction/reassessment and undo entry points in `control.go` |
 | Move assessment, destination validation and execution planning | `move_assessment.go`, `move_batch.go`, `sorting.go` |
