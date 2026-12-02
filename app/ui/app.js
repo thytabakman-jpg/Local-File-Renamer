@@ -7,7 +7,7 @@ const phases = {
   files: "Reading files", folders: "Checking folders", paused: "Scan paused",
   preview: "Preview ready", applying: "Applying changes", metadata: "Repairing metadata", "apply-paused": "Apply paused", "legacy-paused": "Previous scan paused",
   complete: "Complete", reassessing: "Reassessing files", download: "Downloading model", undo: "Undoing changes",
-  "undo-paused": "Undo paused", undone: "Changes undone", "semantic-experiment": "Semantic experiment"
+  "undo-paused": "Undo paused", undone: "Changes undone", "semantic-experiment": "Semantic comparison", "semantic-sort": "Refining unresolved locations"
 };
 let latest = {};
 let lastJob = "";
@@ -484,7 +484,7 @@ function render(s) {
   const chosenOperation = el("scan-operation").value;
   const partial = el("partial").checked || !s.ModelReady || scanProfile?.effective.ai.invoke === "never";
   const differentFolder = hadWork && folderKey(el("folder").value) !== folderKey(s.Root);
-  const scanning = ["indexing", "starting", "files", "folders", "reassessing", "undo", "applying", "metadata", "semantic-experiment"].includes(s.Phase);
+  const scanning = ["indexing", "starting", "files", "folders", "reassessing", "undo", "applying", "metadata", "semantic-experiment", "semantic-sort"].includes(s.Phase);
 
   el("phase").textContent = startFailed ? "Scan failed" : s.Pausing ? "Pausing…" : (phases[s.Phase] || s.Phase);
   notice(actionMessage || (startFailed && s.StartError) || s.Message || (s.Phase === "legacy-paused" ? "Start a new scan to review changes from this folder." : ""));
