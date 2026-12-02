@@ -63,6 +63,12 @@ Select the saved run and enter in Local chat: `search indexed files for cognitiv
 
 In a completed Sorter review, select **Refine unresolved moves semantically** (or enter that exact command in Local chat). Before the scan, enable **Keep searchable sampled evidence in saved runs** and download the pinned embedding model using Local chat. Refinement shares the run-scoped evidence, vector cache and model with folder comparison. It adds reviewable proposals only for unresolved original rows and never replaces existing proposals or moves a file. It requires at least three distinct matching destination members, cosine similarity of at least 0.65 and a lead of at least 0.08 over the next ranked folder. These are conservative review heuristics, not calibrated probabilities. The run is bounded to 2,000 file entries and 500 unresolved text-bearing queries. Cancel at any time; existing proposals and undo history are retained.
 
+### Evidence arbitration and reference review
+
+The Sorter preserves existing proposals. For unresolved rows, semantic scores are checked separately against saved lexical/model-assisted folder scores. Strong conflicting evidence defers the proposal; agreement is recorded as corroboration. The completion message explains deferrals. The provisional thresholds remain unchanged until representative validation. The packaged model test evaluates independent synthetic query documents, unrelated queries, and alternate score thresholds; it is not proof of accuracy on your files.
+
+In Local chat, enter `check references to file N` for an assessed file index in the selected idle run. This bounded, read-only check finds possible simple inline Markdown links to the file and outgoing links in the file itself. It reports coverage and does not rewrite references or guarantee that none exist outside its supported scope.
+
 ### Read-only individual comparison
 
 The read-only comparison uses BGE-small-en-v1.5 F16 through the existing bundled llama.cpp server. It does not itself edit proposals; the Sorter refinement uses the same evidence and scoring service. In Local chat, enter `download embedding model` to download the pinned 67.3 MB model, then select a saved run with searchable evidence and enter `compare semantic folders for file 12` (substitute the saved run's zero-based file index). No file contents are sent to the model host or any online service. The download is explicit; model bytes are verified against the pinned SHA-256.
@@ -176,7 +182,8 @@ Use this map before changing functionality. Locate the operational owner first; 
 | Content-addressed derived vectors | `embedding_store.go`; shared local-data validation in `cache_management.go` |
 | Pure folder-profile scoring | `folder_profile.go` |
 | Semantic evidence, model task admission and review refinement | `semantic_evidence.go`, `semantic_task.go`, `semantic_experiment.go`, `semantic_sort.go`; HTTP, chat and MCP adapters share the same domain operation |
-| Advisory document relationship analysis | `document_relationship.go`; duplicate comparison in `duplicate_review.go` |
+| Advisory document relationship and reference analysis | `document_relationship.go`, `file_references.go`; duplicate comparison in `duplicate_review.go` |
+| Folder evidence arbitration | `folder_arbitration.go` |
 | Controlled experiments and reports | `test_plan.go`, `test_runner.go`, `test_report.go`, `test_chat.go` |
 | Platform-specific implementation and Windows distribution | `platform_*.go`, `ocr_*.go`, `../installer/`, `../build-windows.sh` |
 
