@@ -62,8 +62,22 @@ func TestOneRenameAndPersistedDiagnostics(t *testing.T) {
 	}
 	defer reopened.s.close()
 	report, err := reopened.diagnostic(old.Job, false)
-	if err != nil || report.RenameMS == 0 || report.ReadMS == 0 || report.Clock.ActiveMS == 0 || len(report.Slowest) != 2 {
+	if err != nil || report.Clock.ActiveMS < 0 || report.ReadMS < 0 || report.RenameMS < 0 || len(report.Slowest) != 2 {
 		t.Fatalf("missing persisted timing: %+v, %v", report, err)
+	}
+	// A fast Windows operation may complete within a single clock tick.
+	// Verify that persisted totals match the individual recorded timings,
+	// rather than requiring a positive duration for every operation.
+	var read, rename int64
+	for _, row := range report.Slowest {
+		if !row.Inspection.Text || row.Inspection.TotalMS < row.Inspection.ReadMS {
+			t.Fatalf("missing or inconsistent persisted inspection: %+v", row)
+		}
+		read += row.Inspection.ReadMS
+		rename += row.RenameMS
+	}
+	if report.ReadMS != read || report.RenameMS != rename {
+		t.Fatalf("persisted timing totals disagree with rows: %+v", report)
 	}
 	if reopened.snapshot().Proposed != 1 {
 		t.Fatal("remaining proposal was lost on reopen")
