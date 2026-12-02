@@ -27,6 +27,15 @@ var payload []byte
 const appName = "Local File Renamer"
 
 func main() {
+	// CI tests the exact packaged executable without interacting with the
+	// desktop or touching an existing installation or user data.
+	if len(os.Args) == 3 && os.Args[1] == "--verify-package" {
+		if err := verifyPackage(os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if dialog("Install Local File Renamer "+installVersion+" for your Windows account?", 0x41) != 1 {
 		return
 	}
@@ -47,6 +56,29 @@ func main() {
 			dialog("Open Local File Renamer from the Start menu.\n\n"+err.Error(), 0x30)
 		}
 	}
+}
+
+// The verification directory must be a new, absolute directory. Normal
+// interactive installation remains unchanged.
+func verifyPackage(parent string) error {
+	if !filepath.IsAbs(parent) {
+		return errors.New("verification directory must be absolute")
+	}
+	if err := os.Mkdir(parent, 0700); err != nil {
+		return err
+	}
+	app, err := installFiles(parent, unpack)
+	if err != nil {
+		return err
+	}
+	if err := mcplaunch.Install(parent, app, filepath.Join(filepath.Dir(app), mcplaunch.Executable)); err != nil {
+		return err
+	}
+	probe := probeEngine(filepath.Join(filepath.Dir(app), "engine", "llama-server.exe"), 15*time.Second, hideWindow)
+	if probe.err != nil {
+		return errors.New(probe.diagnostic())
+	}
+	return nil
 }
 
 func dialog(message string, kind uintptr) uintptr {
