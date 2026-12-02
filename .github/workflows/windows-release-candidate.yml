@@ -45,3 +45,45 @@ jobs:
             build/SOURCE-COMMIT.txt
           if-no-files-found: error
           retention-days: 14
+
+  native-windows:
+    name: Native Windows regression and startup
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Run native application and launcher regression tests
+        shell: pwsh
+        run: |
+          go version
+          go test -count=1 ./app ./internal/... ./launcher
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and start the Windows application
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = [regex]::Match((Get-Content internal/version/version.go -Raw), 'const Current = "([^"]+)"').Groups[1].Value
+          if (-not $version) { throw 'Missing application version' }
+          $exe = Join-Path $env:RUNNER_TEMP 'LocalFileRenamer.exe'
+          go build -o $exe ./app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:LOCAL_RENAMER_HEADLESS = '1'
+          $process = Start-Process -FilePath $exe -PassThru
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              if ($process.HasExited) { throw 'Application exited before startup' }
+              try {
+                $response = Invoke-WebRequest -Uri 'http://127.0.0.1:39173/status' -TimeoutSec 2
+                if ($response.Content.Trim() -eq "Local File Renamer v$version") { $ready = $true; break }
+              } catch { }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $ready) { throw 'Native Windows application did not report the expected version' }
+          } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
