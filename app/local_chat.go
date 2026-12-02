@@ -153,6 +153,9 @@ var skipImagesText = regexp.MustCompile(`(?i)\b(?:skip|exclude|ignore|without|no
 
 func immediateChatPlan(message string) (chatPlan, bool) {
 	lower := strings.ToLower(message)
+	if strings.TrimSpace(lower) == "refine unresolved moves semantically" {
+		return chatPlan{Action: "semantic_sort"}, true
+	}
 	if strings.TrimSpace(lower) == "download embedding model" {
 		return chatPlan{Action: "download_embedding"}, true
 	}
@@ -396,6 +399,9 @@ func (a *application) executeChat(ctx context.Context, plan chatPlan, folder str
 	v := a.snapshot()
 	response := chatReply{}
 	switch plan.Action {
+	case "semantic_sort":
+		if err := a.startSemanticSort(v.Job,v.Revision); err != nil { return response, err }
+		return chatReply{Message:"Semantic refinement started. Review new move suggestions after it completes; no files will be moved automatically."},nil
 	case "download_embedding":
 		return a.downloadEmbedding(ctx)
 	case "compare_semantic_folders":
