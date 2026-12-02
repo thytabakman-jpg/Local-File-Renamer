@@ -675,6 +675,17 @@ func singleEdit(a, b string) bool {
 
 var meaningfulSuffix = regexp.MustCompile(`(?i)\s+(\((?:v(?:ersion)?|draft)[ _.-]*\d+(?:\.\d+)*\)|(?:v(?:ersion)?|draft)[ _.-]*\d+(?:\.\d+)*|\d[\d.]*|[A-Z]+[-_]\d+)$`)
 
+// Preserve an already identified explicit document version when a replacement
+// title includes a version marker. Extracted headings can repeat the version
+// and add publication dates; neither is sufficient evidence for a rename.
+var explicitDocumentVersion = regexp.MustCompile(`(?i)(?:^|[ _\\[(])(?:v(?:ersion)?|draft)[ _.-]*([0-9]+(?:\\.[0-9]+)*)(?:$|[ _\\])])`)
+
+func explicitTitleVersion(s string) string {
+	m := explicitDocumentVersion.FindStringSubmatch(strings.TrimSpace(s))
+	if len(m) == 2 { return m[1] }
+	return ""
+}
+
 func decideGeneral(name string, e evidence, a assessment, modelUsed bool, rules namingRules) decision {
 	if photoExtension(name) {
 		return decideImage(name, e, a, modelUsed, rules)
@@ -708,6 +719,11 @@ func decideGeneral(name string, e evidence, a assessment, modelUsed bool, rules 
 		}
 	}
 
+	if originalVersion := explicitTitleVersion(suffix); originalVersion != "" && meaningful(current) && explicitTitleVersion(title) != "" {
+		d.Outcome = "Needs review"
+		d.Reason = "Preserved the existing versioned filename rather than appending its version to an extracted version-bearing title"
+		return d
+	}
 	if frontTitle != "" || meaningful(title) && norm(current) == norm(title) {
 		d.Outcome = "Name verified"
 		d.Reason = "The filename matches a title in the file"
