@@ -258,6 +258,7 @@ jobs:
           name: LocalFileRenamer-${{ needs.build.outputs.version }}-windows-candidate-${{ github.sha }}
           path: candidate
       - name: Publish immutable version with a permanent latest-download asset name
+        id: publication
         shell: bash
         run: |
           set -euo pipefail
@@ -270,8 +271,18 @@ jobs:
           mv "LocalFileRenamer-Setup-$RELEASE_VERSION.exe" LocalFileRenamer-Setup.exe
           sha256sum LocalFileRenamer-Setup.exe > INSTALLER-SHA256.txt
           tag="v$RELEASE_VERSION"
+          release_source="$GITHUB_SHA"
           if gh release view "$tag" >/dev/null 2>&1; then
-            test "$(git rev-list -n1 "$tag")" = "$GITHUB_SHA" || { echo "Existing version refers to different source; increment the version"; exit 1; }
+            release_source=$(git rev-parse "$tag^{commit}")
+            if [ "$release_source" != "$GITHUB_SHA" ]; then
+              # Only documentation and this release policy may differ without a new installer.
+              # Compare against the immutable release, not just the previous commit.
+              git -C .. diff --quiet "$release_source" "$GITHUB_SHA" -- . \
+                ':(exclude)README.md' ':(exclude).github/workflows/windows-release-candidate.yml' || {
+                echo "Existing version refers to different application or distribution source; increment the version"
+                exit 1
+              }
+            fi
           else
             gh release create "$tag" LocalFileRenamer-Setup.exe INSTALLER-SHA256.txt SOURCE-COMMIT.txt \
               --target "$GITHUB_SHA" --latest --title "Local File Renamer $RELEASE_VERSION" \
@@ -279,9 +290,16 @@ jobs:
           fi
           mkdir verified-download
           gh release download "$tag" --pattern 'LocalFileRenamer-Setup.exe' --pattern 'INSTALLER-SHA256.txt' --pattern 'SOURCE-COMMIT.txt' --dir verified-download
-          (cd verified-download && sha256sum -c INSTALLER-SHA256.txt && test "$(cat SOURCE-COMMIT.txt)" = "$GITHUB_SHA")
-          cmp LocalFileRenamer-Setup.exe verified-download/LocalFileRenamer-Setup.exe
+          (cd verified-download && sha256sum -c INSTALLER-SHA256.txt && test "$(cat SOURCE-COMMIT.txt)" = "$release_source")
+          if [ "$release_source" = "$GITHUB_SHA" ]; then
+            cmp LocalFileRenamer-Setup.exe verified-download/LocalFileRenamer-Setup.exe
+            echo "release_commit=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Verified existing immutable release $tag at $release_source; maintenance commit $GITHUB_SHA does not publish an installer."
+            echo "release_commit=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Retire empty legacy release and ancestor-only development branches
+        if: steps.publication.outputs.release_commit == 'true'
         shell: bash
         run: |
           set -euo pipefail
