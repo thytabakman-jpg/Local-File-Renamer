@@ -90,14 +90,12 @@ func (a *application) registerTestRoutes(mux *http.ServeMux, auth func(http.Resp
 		if !auth(w, r) {
 			return
 		}
-		a.testMu.Lock()
-		defer a.testMu.Unlock()
-		if a.testCancel == nil || a.testActive.Job != r.URL.Query().Get("job") {
+		receipt, ok := a.tests.cancelJob(r.URL.Query().Get("job"))
+		if !ok {
 			http.Error(w, "The test is no longer running", http.StatusConflict)
 			return
 		}
-		a.testCancel()
-		reply(w, a.testActive)
+		reply(w, receipt)
 	})
 	mux.HandleFunc("GET /api/test-report", func(w http.ResponseWriter, r *http.Request) {
 		if !auth(w, r) {

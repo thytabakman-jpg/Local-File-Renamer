@@ -141,14 +141,7 @@ func (a *application) runTest(ctx context.Context, job savedTest) {
 	work := filepath.Join(dir, "work")
 	defer func() {
 		_ = os.RemoveAll(work)
-		a.testMu.Lock()
-		defer a.testMu.Unlock()
-		if a.testCancel != nil {
-			a.testCancel()
-		}
-		a.testCancel, a.testActive = nil, testReceipt{}
-		close(a.testDone)
-		a.testDone = nil
+		a.tests.finish()
 	}()
 	items, _, err := scanInventory(ctx, job.Plan.Root, *job.Plan.Scope)
 	frozen := filepath.Join(work, "input", filepath.Base(job.Plan.Root))
@@ -173,11 +166,9 @@ func (a *application) runTest(ctx context.Context, job savedTest) {
 	}
 	job.Headline = testHeadline(job)
 	job.Report = "/api/test-report?job=" + job.Job
-	if err := a.writeTest(job); err != nil {
-		a.testMu.Lock()
-		a.testActive = testReceipt{}
-		a.testMu.Unlock()
-	}
+	// Keep the active job reserved until the deferred lifecycle cleanup completes,
+	// even if saving the final report fails.
+	_ = a.writeTest(job)
 }
 
 func (a *application) runTestVariants(ctx context.Context, job *savedTest, work, frozen string) {
@@ -299,15 +290,21 @@ func (a *application) runTestVariant(ctx context.Context, variant testVariant, o
 		return
 	}
 	s.online = a.online
-	runner := &application{home: variantDir, backend: a.backend, modelDir: a.modelDir, s: s, modelOwner: &a.chat}
+	runner := &application{home: variantDir, backend: a.backend, modelDir: a.modelDir, s: s}
 	runner.v.Busy = true
 	runner.syncSession(true)
 	if err := runner.startClock(s, started); err != nil {
 		f.Status, f.Error = "failed", err.Error()
 		return
 	}
-	runner.run(ctx, s, partial)
-	f.ElapsedMS, f.PeakModelBytes = elapsedMS(started), runner.testModelPeak
+	var peakModelBytes uint64
+	runner.runWithModel(ctx, s, partial, &a.chat, func(model *localModel) {
+		if model.command != nil && model.command.Process != nil {
+			_, peak := testProcessMemory(model.command.Process.Pid)
+			peakModelBytes = max(peakModelBytes, peak)
+		}
+	})
+	f.ElapsedMS, f.PeakModelBytes = elapsedMS(started), peakModelBytes
 	if runner.v.Message != "" {
 		f.Status, f.Error = "failed", runner.v.Message
 	}

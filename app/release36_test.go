@@ -93,9 +93,7 @@ func Test36TestPlanThroughMCPAndReportHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	receipt := response.(testReceipt)
-	a.testMu.Lock()
-	done := a.testDone
-	a.testMu.Unlock()
+	done := a.tests.completion()
 	if done != nil {
 		select {
 		case <-done:
@@ -249,5 +247,50 @@ func Test36ApplyChosenNamesValidatesEveryFileBeforeEditing(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(root, path)); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestExperimentLifecycleIsolated(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	state := testRunState{active: testReceipt{Job: "current"}, cancel: cancel, done: make(chan struct{})}
+	done := state.completion()
+	if _, ok := state.cancelJob("stale"); ok || ctx.Err() != nil {
+		t.Fatal("a stale job cancelled the active experiment")
+	}
+	if receipt, ok := state.cancelJob("current"); !ok || receipt.Job != "current" || ctx.Err() == nil {
+		t.Fatal("current experiment cancellation failed")
+	}
+	state.finish()
+	select {
+	case <-done:
+	default:
+		t.Fatal("completion was not signalled")
+	}
+	if state.completion() != nil || state.active.Job != "" || state.cancel != nil {
+		t.Fatal("experiment state was not cleared")
+	}
+}
+
+func TestScanModelOwnerAndCloseObserver(t *testing.T) {
+	a := &application{}
+	if m := (scanModel{app: a}); m.modelChat() != &a.chat {
+		t.Fatal("production model owner changed")
+	}
+	owner := &chatSession{}
+	model := &localModel{}
+	calls := 0
+	m := scanModel{app: a, owner: owner, model: model, onModelClose: func(got *localModel) {
+		if got != model {
+			t.Fatal("observer received the wrong model")
+		}
+		calls++
+	}}
+	if m.modelChat() != owner {
+		t.Fatal("experiment did not share the specified model owner")
+	}
+	m.close()
+	m.close()
+	if calls != 1 || m.model != nil {
+		t.Fatal("observer must see each non-nil model exactly once")
 	}
 }

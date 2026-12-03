@@ -27,6 +27,12 @@ func (s *session) draftCleanupProposals(ctx context.Context, startIndex int) []p
 }
 
 func (a *application) run(ctx context.Context, s *session, partial bool) {
+	a.runWithModel(ctx, s, partial, &a.chat, nil)
+}
+
+// runWithModel allows a caller to share model access and observe model closure
+// without introducing experiment-specific state into the production scanner.
+func (a *application) runWithModel(ctx context.Context, s *session, partial bool, owner *chatSession, onModelClose func(*localModel)) {
 	if s.manifest.Operation == scanDuplicates {
 		a.runDuplicates(ctx, s)
 		return
@@ -58,7 +64,7 @@ func (a *application) run(ctx context.Context, s *session, partial bool) {
 	a.cleanup, a.cleanupThrough = cleanups, 0
 	a.mu.Unlock()
 	opts := s.settings()
-	engine := scanModel{app: a, session: s, settings: opts}
+	engine := scanModel{app: a, session: s, settings: opts, owner: owner, onModelClose: onModelClose}
 	assess, transcribe := engine.handlers(partial)
 	var prefetched map[int]preparedEvidence
 	failures := 0

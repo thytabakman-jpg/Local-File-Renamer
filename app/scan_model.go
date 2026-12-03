@@ -18,11 +18,13 @@ type scanModel struct {
 	holdsSlot            bool
 	unavailable          [2]error
 	capture              completionCapture
+	owner                *chatSession
+	onModelClose         func(*localModel)
 }
 
 func (m *scanModel) modelChat() *chatSession {
-	if m.app.modelOwner != nil {
-		return m.app.modelOwner
+	if m.owner != nil {
+		return m.owner
 	}
 	return &m.app.chat
 }
@@ -75,9 +77,8 @@ func (m *scanModel) call(ctx context.Context, vision bool, run func(*localModel)
 }
 
 func (m *scanModel) close() {
-	if m.app.modelOwner != nil && m.model != nil && m.model.command != nil {
-		_, peak := testProcessMemory(m.model.command.Process.Pid)
-		m.app.testModelPeak = max(m.app.testModelPeak, peak)
+	if m.onModelClose != nil && m.model != nil {
+		m.onModelClose(m.model)
 	}
 	m.model.Close()
 	m.model = nil

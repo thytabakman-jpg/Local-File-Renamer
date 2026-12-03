@@ -35,12 +35,7 @@ type view struct {
 }
 
 type application struct {
-	testMu                  sync.Mutex
-	testActive              testReceipt
-	testCancel              context.CancelFunc
-	testDone                chan struct{}
-	testModelPeak           uint64
-	modelOwner              *chatSession
+	tests                   testRunState
 	chat                    chatSession
 	online                  *onlineLookup
 	scanActive              bool

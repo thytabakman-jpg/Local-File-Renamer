@@ -59,9 +59,7 @@ func (a *application) registerActionRoute(mux *http.ServeMux, auth func(http.Res
 
 func (a *application) shutdownHTTP(w http.ResponseWriter, srv *http.Server) {
 	work, picker := a.requestClose()
-	a.testMu.Lock()
-	testDone := a.testDone
-	a.testMu.Unlock()
+	testDone := a.tests.completion()
 	const accepted = "{\"ok\":true}\n"
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Content-Length", strconv.Itoa(len(accepted)))

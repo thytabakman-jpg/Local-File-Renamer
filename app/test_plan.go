@@ -10,8 +10,45 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
+
+// testRunState owns the lifecycle of the single active controlled experiment.
+// Its mutex is acquired after application.mu when both are needed.
+type testRunState struct {
+	mu     sync.Mutex
+	active testReceipt
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+func (t *testRunState) completion() <-chan struct{} {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.done
+}
+
+func (t *testRunState) cancelJob(id string) (testReceipt, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.cancel == nil || t.active.Job != id {
+		return testReceipt{}, false
+	}
+	t.cancel()
+	return t.active, true
+}
+
+func (t *testRunState) finish() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.cancel != nil {
+		t.cancel()
+	}
+	t.cancel, t.active = nil, testReceipt{}
+	close(t.done)
+	t.done = nil
+}
 
 type testPlan struct {
 	Success    string            `json:"success,omitempty"`
@@ -294,10 +331,10 @@ func (a *application) readTest(id string) (savedTest, error) {
 }
 
 func (a *application) testStatus(id string) (testReceipt, error) {
-	a.testMu.Lock()
-	defer a.testMu.Unlock()
-	if a.testActive.Job != "" && a.testActive.Job == id {
-		return a.testActive, nil
+	a.tests.mu.Lock()
+	defer a.tests.mu.Unlock()
+	if a.tests.active.Job != "" && a.tests.active.Job == id {
+		return a.tests.active, nil
 	}
 	job, err := a.readTest(id)
 	if job.Status == "running" {
@@ -312,9 +349,9 @@ func (a *application) testStatus(id string) (testReceipt, error) {
 func (a *application) startTest(id string) (testReceipt, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.testMu.Lock()
-	defer a.testMu.Unlock()
-	if a.v.Closing || a.testActive.Job != "" {
+	a.tests.mu.Lock()
+	defer a.tests.mu.Unlock()
+	if a.v.Closing || a.tests.active.Job != "" {
 		return testReceipt{}, errors.New("The app is closing or a test is already running")
 	}
 	job, err := a.readTest(id)
@@ -331,16 +368,16 @@ func (a *application) startTest(id string) (testReceipt, error) {
 	if err := a.writeTest(job); err != nil {
 		return testReceipt{}, err
 	}
-	a.testActive = job.testReceipt
-	a.testDone = make(chan struct{})
+	a.tests.active = job.testReceipt
+	a.tests.done = make(chan struct{})
 	ctx, cancel := context.WithCancel(a.chat.lifetime)
-	a.testCancel = cancel
+	a.tests.cancel = cancel
 	go a.runTest(ctx, job)
 	return job.testReceipt, nil
 }
 
 func (a *application) sendTestProgress(job savedTest) {
-	a.testMu.Lock()
-	defer a.testMu.Unlock()
-	a.testActive = job.testReceipt
+	a.tests.mu.Lock()
+	defer a.tests.mu.Unlock()
+	a.tests.active = job.testReceipt
 }
