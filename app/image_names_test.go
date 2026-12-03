@@ -54,7 +54,7 @@ func TestImageChatUsesImageScannerAndRunInstructions(t *testing.T) {
 	opts.Scope.IncludeExtensions = []string{".pdf"}
 	opts.Scope.ExcludeExtensions = []string{".png", ".csv"}
 	plan.model = "qwen2.5-vl-3b"
-	if err := configureChatScan(&opts, plan); err != nil {
+	if err := configureChatScan(&opts, plan, scanStartOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if opts.AI.Model != plan.model || opts.AI.Invoke != "all" || opts.Execution.Mode != "review" ||

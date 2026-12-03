@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -151,5 +153,33 @@ func TestConnectorStartAndCompactSettings(t *testing.T) {
 	bytes, err := json.Marshal(compact)
 	if err != nil || len(bytes) > 400 {
 		t.Fatalf("individual settings response too large: %d bytes, %v", len(bytes), err)
+	}
+}
+
+func TestSharedTextAndJSONSettingsEdits(t *testing.T) {
+	base := defaultSettings()
+	text := base
+	if err := applyTextSettings(&text, []textSettingChange{{Key: "resources.threads", Value: "2"}, {Key: "ai.instructions", Value: "Name carefully"}}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := patchSettings(base, map[string]json.RawMessage{"resources.threads": json.RawMessage("2"), "ai.instructions": json.RawMessage(`"Name carefully"`)})
+	if err != nil || !reflect.DeepEqual(text, raw) {
+		t.Fatalf("text and JSON edits diverged: %v", err)
+	}
+	if err := applyTextSettings(&text, []textSettingChange{{Key: "scope.subfolders", Value: "null"}}); err == nil || !reflect.DeepEqual(text, raw) {
+		t.Fatal("invalid text setting changed the settings")
+	}
+}
+
+func TestChatScopeConfiguredOnceAndAutomaticDowngraded(t *testing.T) {
+	opts := defaultSettings()
+	opts.Execution.Mode = "automatic"
+	opts.Scope.ExcludeExtensions = []string{".pdf"}
+	plan := chatPlan{Include: []string{".txt"}, Exclude: []string{".md"}, Settings: []textSettingChange{{Key: "execution.mode", Value: "automatic"}}}
+	if err := configureChatScan(&opts, plan, scanStartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if opts.Execution.Mode != "review" || !slices.Equal(opts.Scope.IncludeExtensions, []string{".txt"}) || !slices.Equal(opts.Scope.ExcludeExtensions, []string{".pdf", ".md"}) {
+		t.Fatalf("unexpected effective chat settings: %+v", opts)
 	}
 }

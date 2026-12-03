@@ -67,7 +67,7 @@ type testVariant struct {
 	Operation   scanOperation       `json:"operation"`
 	From        string              `json:"from,omitempty"`
 	Select      string              `json:"select,omitempty"`
-	Settings    []chatSettingChange `json:"settings,omitempty"`
+	Settings    []textSettingChange `json:"settings,omitempty"`
 	Apply       bool                `json:"apply_on_copies,omitempty"`
 	Criteria    testCriteria        `json:"criteria,omitzero"`
 }
@@ -211,7 +211,7 @@ func (a *application) validateTestPlan(plan testPlan, baseline scanSettings) (te
 			opts = saved.settings()
 			saved.close()
 		}
-		if err := applyChatSettings(&opts, v.Settings); err != nil {
+		if err := applyTextSettings(&opts, v.Settings); err != nil {
 			return plan, nil, fmt.Errorf("%s: %w", v.Name, err)
 		}
 		if v.BaselineJob == "" {

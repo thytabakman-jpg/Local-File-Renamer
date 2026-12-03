@@ -1,6 +1,6 @@
-# Local File Renamer 4.6
+# Local File Renamer 4.7
 
-The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.6 binds undo authorization across the browser, MCP and local chat to the reviewed run and revision. The latest qualified Windows x64 installer is available from the release link below.
+The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.7 consolidates shared settings mutation and removes redundant chat scan scope handling. The latest qualified Windows x64 installer is available from the release link below.
 
 **Download:** [Latest Windows Setup (.exe)](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest/download/LocalFileRenamer-Setup.exe). The [latest release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) is the sole authoritative distribution location.
 

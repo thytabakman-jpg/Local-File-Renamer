@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -9,15 +8,12 @@ import (
 	"strings"
 )
 
-func configureChatScan(opts *scanSettings, plan chatPlan) error {
+func configureChatScan(opts *scanSettings, plan chatPlan, setup scanStartOptions) error {
+	if err := applyChatScope(opts, plan, setup); err != nil {
+		return err
+	}
 	if opts.Execution.Mode == "automatic" {
 		opts.Execution.Mode = "review"
-	}
-	if len(plan.Include) > 0 {
-		opts.Scope.IncludeExtensions = slices.Clone(plan.Include)
-	}
-	if len(plan.Exclude) > 0 {
-		opts.Scope.ExcludeExtensions = append(slices.Clone(opts.Scope.ExcludeExtensions), plan.Exclude...)
 	}
 	if plan.UseImageScanner {
 		if plan.WithoutAI {
@@ -116,60 +112,12 @@ func applyChatScope(opts *scanSettings, plan chatPlan, setup scanStartOptions) e
 	default:
 		return errors.New("Choose whether to use local AI")
 	}
-	if err := applyChatSettings(opts, plan.Settings); err != nil {
+	if err := applyTextSettings(opts, plan.Settings); err != nil {
 		return err
 	}
 	if plan.WithoutAI {
 		opts.AI.Invoke = "never"
 	}
-	return nil
-}
-
-type chatSettingChange struct {
-	Key   string `json:"key"`
-	Value string `json:"value"`
-}
-
-func applyChatSettings(opts *scanSettings, changes []chatSettingChange) error {
-	if len(changes) == 0 {
-		return nil
-	}
-	if len(changes) > 8 {
-		return errors.New("Change up to eight settings at a time")
-	}
-	raw, err := json.Marshal(opts)
-	if err != nil {
-		return err
-	}
-	var sections map[string]map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &sections); err != nil {
-		return err
-	}
-	for _, change := range changes {
-		group, key, _ := strings.Cut(change.Key, ".")
-		current, exists := sections[group][key]
-		spec, known := settingsSpecs[change.Key]
-		if !exists || !known {
-			return fmt.Errorf("Unknown scan setting %q", change.Key)
-		}
-		value := []byte(strings.TrimSpace(change.Value))
-		if current[0] == '"' {
-			value, _ = json.Marshal(change.Value)
-		}
-		if !json.Valid(value) || string(value) == "null" {
-			return fmt.Errorf("Provide a value for %s in the correct format", spec.Label)
-		}
-		sections[group][key] = value
-	}
-	raw, err = json.Marshal(sections)
-	if err != nil {
-		return err
-	}
-	var updated scanSettings
-	if err := json.Unmarshal(raw, &updated); err != nil {
-		return errors.New("One of the settings used a value with the wrong type")
-	}
-	*opts = updated
 	return nil
 }
 
@@ -247,13 +195,7 @@ func (a *application) startChatScan(v view, plan chatPlan, selected string) (cha
 		if recoveryScope != nil {
 			opts.Scope = *recoveryScope
 		}
-		if err := applyChatScope(opts, plan, setup); err != nil {
-			return err
-		}
-		// The shared configurator also accepts extension rules from older callers.
-		config := plan
-		config.Include, config.Exclude = nil, nil
-		if err := configureChatScan(opts, config); err != nil {
+		if err := configureChatScan(opts, plan, setup); err != nil {
 			return err
 		}
 		if plan.UseImageScanner && !modelReadyFor(a.modelDir, opts.AI.Model) {

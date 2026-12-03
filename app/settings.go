@@ -402,22 +402,24 @@ func settingsFields(settings scanSettings) (map[string]map[string]json.RawMessag
 	return tree, nil
 }
 
-// patchSettings replaces only the named fields, leaving all other profile values intact.
-func patchSettings(settings scanSettings, changes map[string]json.RawMessage) (scanSettings, error) {
-	tree, err := settingsFields(settings)
-	if err != nil {
-		return settings, err
+// setSettingsField and decodeSettingsFields own mutation and decoding of the
+// shared field representation; callers choose when complete policy validation runs.
+func setSettingsField(tree map[string]map[string]json.RawMessage, field string, value json.RawMessage) error {
+	group, key, _ := strings.Cut(field, ".")
+	if _, known := settingsSpecs[field]; !known {
+		return fmt.Errorf("Unknown setting %q", field)
 	}
-	for field, value := range changes {
-		if _, known := settingsSpecs[field]; !known {
-			return settings, fmt.Errorf("Unknown setting %q", field)
-		}
-		if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
-			return settings, fmt.Errorf("Supply a value for %s or use reset", field)
-		}
-		group, key, _ := strings.Cut(field, ".")
-		tree[group][key] = value
+	if _, exists := tree[group][key]; !exists {
+		return fmt.Errorf("Missing setting %q", field)
 	}
+	if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+		return fmt.Errorf("Supply a value for %s or use reset", field)
+	}
+	tree[group][key] = value
+	return nil
+}
+
+func decodeSettingsFields(settings scanSettings, tree map[string]map[string]json.RawMessage) (scanSettings, error) {
 	data, err := json.Marshal(tree)
 	if err != nil {
 		return settings, err
@@ -426,7 +428,68 @@ func patchSettings(settings scanSettings, changes map[string]json.RawMessage) (s
 	if err := json.Unmarshal(data, &updated); err != nil {
 		return settings, err
 	}
+	return updated, nil
+}
+
+// patchSettings replaces only the named fields, leaving all other profile values intact.
+func patchSettings(settings scanSettings, changes map[string]json.RawMessage) (scanSettings, error) {
+	tree, err := settingsFields(settings)
+	if err != nil {
+		return settings, err
+	}
+	for field, value := range changes {
+		if err := setSettingsField(tree, field, value); err != nil {
+			return settings, err
+		}
+	}
+	updated, err := decodeSettingsFields(settings, tree)
+	if err != nil {
+		return settings, err
+	}
 	return updated, validateSettings(updated)
+}
+
+// textSettingChange is the textual settings input used by chat and controlled experiments.
+type textSettingChange struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+func applyTextSettings(opts *scanSettings, changes []textSettingChange) error {
+	if len(changes) == 0 {
+		return nil
+	}
+	if len(changes) > 8 {
+		return errors.New("Change up to eight settings at a time")
+	}
+	sections, err := settingsFields(*opts)
+	if err != nil {
+		return err
+	}
+	for _, change := range changes {
+		group, key, _ := strings.Cut(change.Key, ".")
+		current, exists := sections[group][key]
+		spec, known := settingsSpecs[change.Key]
+		if !exists || !known {
+			return fmt.Errorf("Unknown scan setting %q", change.Key)
+		}
+		value := []byte(strings.TrimSpace(change.Value))
+		if current[0] == '"' {
+			value, _ = json.Marshal(change.Value)
+		}
+		if !json.Valid(value) || string(value) == "null" {
+			return fmt.Errorf("Provide a value for %s in the correct format", spec.Label)
+		}
+		if err := setSettingsField(sections, change.Key, value); err != nil {
+			return err
+		}
+	}
+	updated, err := decodeSettingsFields(*opts, sections)
+	if err != nil {
+		return errors.New("One of the settings used a value with the wrong type")
+	}
+	*opts = updated
+	return nil
 }
 
 func settingValue(settings scanSettings, field string) (json.RawMessage, error) {

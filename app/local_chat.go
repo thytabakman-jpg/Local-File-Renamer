@@ -62,7 +62,7 @@ type chatPlan struct {
 	Destination       string              `json:"destination"`
 	Flagged           bool                `json:"flagged"`
 	RetryModelFailure bool                `json:"retry_if_model_failed"`
-	Settings          []chatSettingChange `json:"settings"`
+	Settings          []textSettingChange `json:"settings"`
 	model             string
 	userText          string
 }

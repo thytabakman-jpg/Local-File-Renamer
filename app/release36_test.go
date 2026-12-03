@@ -79,10 +79,10 @@ func Test36TestPlanThroughMCPAndReportHistory(t *testing.T) {
 	plan := testPlan{Name: "File comparison", Root: root, KeeperRule: testKeeperRule{Mode: "no_copy_suffix"},
 		Expected: []testExpectation{{File: "SPECIMEN_FILE.txt", Name: &ref}, {File: "Inbox/Intake form.txt", Folder: &moveRef}},
 		Variants: []testVariant{
-			{Name: "Rename", Operation: scanRename, Apply: true, Settings: []chatSettingChange{{Key: "ai.model", Value: "off"}}},
+			{Name: "Rename", Operation: scanRename, Apply: true, Settings: []textSettingChange{{Key: "ai.model", Value: "off"}}},
 			{Name: "Retry", Operation: scanRename, From: "Rename", Select: "unresolved"},
 			{Name: "Duplicates", Operation: scanDuplicates, Apply: true},
-			{Name: "Move", Operation: scanMove, Apply: true, Settings: []chatSettingChange{{Key: "ai.model", Value: "off"}}},
+			{Name: "Move", Operation: scanMove, Apply: true, Settings: []textSettingChange{{Key: "ai.model", Value: "off"}}},
 		},
 	}
 	if _, err := a.bridgeAction(bridgeCommand{Action: "test_start", Test: &plan}); err == nil {
