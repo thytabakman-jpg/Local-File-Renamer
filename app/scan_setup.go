@@ -303,11 +303,6 @@ func scopeMatch(path string, list []string, subtree bool) bool {
 	return false
 }
 
-func inventoryScope(ctx context.Context, root string, scope scanScope) ([]entry, error) {
-	items, _, err := scanInventory(ctx, root, scope)
-	return items, err
-}
-
 func scanInventory(ctx context.Context, root string, scope scanScope) ([]entry, inventoryCounts, error) {
 	var files, dirs []entry
 	var counts inventoryCounts

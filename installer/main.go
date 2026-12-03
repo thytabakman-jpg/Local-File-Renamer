@@ -71,6 +71,11 @@ func verifyPackage(parent string) error {
 	if err != nil {
 		return err
 	}
+	// Verify that a second Setup invocation can identify this exact packaged
+	// installation without creating another program directory.
+	reused,err:=reusableInstallation(parent,payload)
+	if err!=nil{return err}
+	if reused!=app{return errors.New("the exact packaged installation could not be reused")}
 	if err := mcplaunch.Install(parent, app, filepath.Join(filepath.Dir(app), mcplaunch.Executable)); err != nil {
 		return err
 	}
