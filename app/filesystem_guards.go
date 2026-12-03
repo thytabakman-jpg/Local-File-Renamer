@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,4 +95,38 @@ func actualSpelling(path string) bool {
 func within(parent, path string) bool {
 	r, err := filepath.Rel(parent, path)
 	return err == nil && (r == "." || (r != ".." && !strings.HasPrefix(r, ".."+string(os.PathSeparator))))
+}
+
+// Read only a regular, unchanged local data file, with a hard byte limit.
+// The extra byte detects growth and prevents accepting a truncated prefix.
+func readBoundedLocalFile(path string, limit int64) ([]byte,error) {
+    if path==""||limit<0 {return nil,errors.New("invalid local file read")}
+    dir:=filepath.Dir(path)
+    if err:=checkLocalDataDirectory(dir,false);err!=nil{return nil,err}
+    root,err:=os.OpenRoot(dir)
+    if err!=nil{return nil,err}
+    defer root.Close()
+    name:=filepath.Base(path)
+    before,err:=root.Lstat(name)
+    if err!=nil{return nil,err}
+    if linked(before)||!before.Mode().IsRegular()||before.Size()>limit{
+        return nil,errors.New("unsafe or oversized local data file")
+    }
+    file,err:=root.Open(name)
+    if err!=nil{return nil,err}
+    defer file.Close()
+    opened,err:=file.Stat()
+    if err!=nil{return nil,err}
+    if !opened.Mode().IsRegular()||!os.SameFile(before,opened)||opened.Size()!=before.Size()||!opened.ModTime().Equal(before.ModTime()){
+        return nil,errors.New("local data file changed before read")
+    }
+    data,err:=io.ReadAll(io.LimitReader(file,limit+1))
+    if err!=nil{return nil,err}
+    after,err:=root.Lstat(name)
+    if err!=nil{return nil,err}
+    if linked(after)||!after.Mode().IsRegular()||!os.SameFile(opened,after)||after.Size()!=before.Size()||
+        !after.ModTime().Equal(before.ModTime())||int64(len(data))!=before.Size()||int64(len(data))>limit{
+        return nil,errors.New("local data file changed during read")
+    }
+    return data,nil
 }

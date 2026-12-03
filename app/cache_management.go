@@ -20,7 +20,7 @@ func (p cachePolicy) valid() bool { return p.RetentionHours >= 0 && p.RetentionH
 
 func readCachePolicy(home string) (cachePolicy, error) {
  p := cachePolicy{RetentionHours: defaultCacheHours}
- data, err := os.ReadFile(filepath.Join(home, "cache-policy.json"))
+ data, err := readBoundedLocalFile(filepath.Join(home, "cache-policy.json"), 4096)
  if errors.Is(err, os.ErrNotExist) { return p, nil }
  if err != nil { return p, err }
  if err = json.Unmarshal(data, &p); err != nil { return p, err }
@@ -86,9 +86,9 @@ func clearAssessmentCache(dir string, assessmentsOnly bool) error {
  return walkDigestJSONFiles(dir, func(path string, info os.FileInfo) error {
   if !assessmentsOnly { return os.Remove(path) }
   if info.Size() > 2<<20 { return fmt.Errorf("Cache entry too large for selective clearing: %s",filepath.Base(path)) }
-  data, err := os.ReadFile(path); if err != nil { return err }
+  data, err := readBoundedLocalFile(path,2<<20); if err != nil { return err }
   var fields map[string]json.RawMessage
-  if err = json.Unmarshal(data,&fields); err != nil { return err }
+  if err = json.Unmarshal(data,&fields); err != nil { return err }; if fields==nil{return errors.New("Invalid cache entry")}
   changed := false
   for _, key := range []string{"Model","Move","AssessmentVersion","Kind","Rules"} { if _, ok := fields[key]; ok { delete(fields,key); changed = true } }
   if !changed { return nil }

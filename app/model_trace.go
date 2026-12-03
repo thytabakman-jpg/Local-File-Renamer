@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 )
 
@@ -64,5 +63,5 @@ func (a *application) modelTrace(job string, index int) ([]byte, error) {
 	if index < 0 || index >= len(s.plans) || !s.plans[index].Inspection.ModelTrace {
 		return nil, errors.New("No model evidence was saved for this assessment")
 	}
-	return os.ReadFile(modelTracePath(s.dir, index))
+	return readBoundedLocalFile(modelTracePath(s.dir,index),64<<20)
 }

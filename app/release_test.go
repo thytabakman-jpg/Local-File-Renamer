@@ -231,3 +231,18 @@ func writeTestPDFPages(t *testing.T, path string, pages []string, info, pageExtr
 	fmt.Fprintf(&b, "trailer\n<< /Size %d /Root 1 0 R /Info 4 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(objects)+1, xref)
 	writeTestFile(t, path, b.String())
 }
+
+func TestMetadataCopyRejectsChangedSource(t *testing.T) {
+    dir:=t.TempDir()
+    path:=filepath.Join(dir,"original")
+    if err:=os.WriteFile(path,[]byte("old"),0600);err!=nil{t.Fatal(err)}
+    before,err:=fingerprint(path);if err!=nil{t.Fatal(err)}
+    if err=os.WriteFile(path,[]byte("new and longer"),0600);err!=nil{t.Fatal(err)}
+    out,err:=os.CreateTemp(dir,"copy-");if err!=nil{t.Fatal(err)}
+    if err=copyToFile(path,out,before);err==nil{t.Fatal("copied changed source")}
+    info,err:=os.Stat(out.Name());if err!=nil||info.Size()!=0{t.Fatal(info,err)}
+    current,err:=fingerprint(path);if err!=nil{t.Fatal(err)}
+    out,err=os.CreateTemp(dir,"copy-");if err!=nil{t.Fatal(err)}
+    if err=copyToFile(path,out,current);err!=nil{t.Fatal(err)}
+    raw,err:=os.ReadFile(out.Name());if err!=nil||string(raw)!="new and longer"{t.Fatal(string(raw),err)}
+}

@@ -43,7 +43,7 @@ func (s *session) metadataNext() error {
 		return s.metadataSkip(plan.Index, path, err.Error())
 	}
 	defer os.Remove(original.Name())
-	if err = copyToFile(path, original); err != nil {
+	if err = copyToFile(path, original,before); err != nil {
 		return s.metadataSkip(plan.Index, path, err.Error())
 	}
 	if err = os.Rename(original.Name(), backup); err != nil {
@@ -74,17 +74,32 @@ func (s *session) metadataSkip(index int, path, reason string) error {
 	return s.append(record{Type: "metadata-result", Index: index, Path: path, Status: "Metadata skipped", Note: "Metadata repair: " + reason})
 }
 
-func copyToFile(path string, out *os.File) (err error) {
-	defer func() { err = errors.Join(err, out.Close()) }()
-	f, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	if _, err = io.Copy(out, f); err != nil {
-		return err
-	}
-	return out.Sync()
+func copyToFile(path string,out *os.File,expected stamp)(err error){
+    defer func(){err=errors.Join(err,out.Close())}()
+    before,err:=fingerprint(path)
+    if err!=nil||before!=expected||before.Dir||before.Size>maxMetadataFileSize{
+        return errors.New("metadata source changed or exceeds the copy limit")
+    }
+    root,err:=os.OpenRoot(filepath.Dir(path))
+    if err!=nil{return err}
+    defer root.Close()
+    file,err:=root.Open(filepath.Base(path))
+    if err!=nil{return err}
+    defer file.Close()
+    opened,err:=file.Stat()
+    if err!=nil{return err}
+    info,err:=os.Lstat(path)
+    if err!=nil||linked(info)||!info.Mode().IsRegular()||!os.SameFile(opened,info)||
+        opened.Size()!=expected.Size||opened.ModTime().UnixNano()!=expected.Modified {
+        return errors.New("metadata source changed before copying")
+    }
+    n,err:=io.Copy(out,io.LimitReader(file,expected.Size+1))
+    if err!=nil{return err}
+    after,err:=fingerprint(path)
+    if err!=nil||after!=expected||n!=expected.Size {
+        return errors.New("metadata source changed during copying")
+    }
+    return out.Sync()
 }
 
 func (s *session) stageMetadata(path, backup string, expected stamp, prepare func(*os.File) error) (*metadataTransaction, error) {
@@ -182,7 +197,7 @@ func (s *session) undoMetadata() error {
 		return fmt.Errorf("could not verify the original metadata backup for %s", edit.Path)
 	}
 	t, err := s.stageMetadata(path, backup, edit.Stamp, func(stage *os.File) error {
-		if err := copyToFile(backup, stage); err != nil {
+		if err := copyToFile(backup, stage,edit.Transaction.BackupStamp); err != nil {
 			return err
 		}
 		modified := time.Unix(0, edit.Transaction.Before.Modified)

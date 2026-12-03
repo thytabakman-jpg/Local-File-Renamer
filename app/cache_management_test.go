@@ -71,3 +71,22 @@ func TestRunVectorRetentionPreservesEvidenceAndJournal(t *testing.T){
  if _,err:=os.Stat(expired);!os.IsNotExist(err){t.Fatal("expired vector retained",err)}
  for _,path:=range append(protected,recent){if _,err:=os.Stat(path);err!=nil{t.Fatal("protected file removed",path,err)}}
 }
+
+func TestBoundedLocalDataRejectsOversizeAndMalformedCache(t *testing.T) {
+    dir:=t.TempDir()
+    path:=filepath.Join(dir,"record.json")
+    st:=stamp{ID:"example",Size:1}
+    raw,err:=json.Marshal(assessmentCache{Stamp:st,EvidenceVersion:evidenceVersion})
+    if err!=nil{t.Fatal(err)}
+    if err=os.WriteFile(path,raw,0600);err!=nil{t.Fatal(err)}
+    if _,ok:=readCache(path,st);!ok{t.Fatal("valid cache rejected")}
+    if _,err=readBoundedLocalFile(path,int64(len(raw)-1));err==nil{t.Fatal("oversized file read")}
+    if got,err:=readBoundedLocalFile(path,int64(len(raw)));err!=nil||string(got)!=string(raw){t.Fatal(err)}
+    if err=os.WriteFile(path,append(raw,[]byte(" extra")...),0600);err!=nil{t.Fatal(err)}
+    if _,ok:=readCache(path,st);ok{t.Fatal("trailing invalid data accepted")}
+    if _,err=readBoundedLocalFile(dir,1024);err==nil{t.Fatal("directory read as file")}
+    link:=filepath.Join(dir,"linked.json")
+    if err=os.Symlink(path,link);err==nil{
+        if _,err=readBoundedLocalFile(link,4096);err==nil{t.Fatal("symlink followed")}
+    }
+}

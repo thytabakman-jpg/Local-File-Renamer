@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -50,13 +49,9 @@ func (s *session) saveRunEvidence(i int, st stamp, e evidence, d decision) error
 func readRunEvidence(dir string, i int) (runEvidenceRecord,error) {
 	var rec runEvidenceRecord
 	path := evidenceRecordPath(dir,i)
-	info, err := os.Lstat(path)
-	if err != nil { return rec,err }
-	if !info.Mode().IsRegular() || linked(info) || info.Size() > runEvidenceLimit { return rec,errors.New("Invalid searchable evidence entry") }
-	f, err := os.Open(path)
-	if err != nil { return rec,err }
-	defer f.Close()
-	err = json.NewDecoder(io.LimitReader(f,runEvidenceLimit)).Decode(&rec)
+	data,err:=readBoundedLocalFile(path,runEvidenceLimit)
+	if err!=nil{return rec,err}
+	err=json.Unmarshal(data,&rec)
 	if err != nil { return rec,err }
 	if rec.Version != runEvidenceVersion || rec.Index != i || rec.Stamp.Dir || rec.FileID == "" || rec.FileID != evidenceFileID(rec.Stamp) {
 		return rec,errors.New("Searchable evidence identity mismatch")
@@ -104,16 +99,25 @@ func evidenceQueries(query string) ([]string,error) {
 // Return the exact field where a literal phrase is present. No semantic or
 // full-document absence claim is made.
 func runEvidenceMatch(rec runEvidenceRecord, path, query string) string {
-	e:=rec.Evidence
-	query=strings.ToLower(query)
-	for _, field := range []struct{ name,value string }{
-		{"filename",filepath.Base(path)},{"title",e.Title},{"author",e.Author},{"year",e.Year},
-		{"venue",e.Venue},{"publisher",e.Publisher},{"summary",e.Summary},
-		{"opening text sample",e.Text},{"later text sample",e.FollowupText},
-	} {
-		if strings.Contains(strings.ToLower(field.value),query) { return field.name }
-	}
-	return ""
+	return evidenceSearchFields(rec,path).match(strings.ToLower(query))
+}
+
+type searchableFields []struct{ name,value string }
+
+func evidenceSearchFields(rec runEvidenceRecord,path string) searchableFields {
+    e:=rec.Evidence
+    fields:=searchableFields{
+        {"filename",filepath.Base(path)},{"title",e.Title},{"author",e.Author},{"year",e.Year},
+        {"venue",e.Venue},{"publisher",e.Publisher},{"summary",e.Summary},
+        {"opening text sample",e.Text},{"later text sample",e.FollowupText},
+    }
+    for i:=range fields {fields[i].value=strings.ToLower(fields[i].value)}
+    return fields
+}
+
+func (fields searchableFields) match(query string) string {
+    for _,field:=range fields {if strings.Contains(field.value,query){return field.name}}
+    return ""
 }
 
 // Shared admission boundary for lexical and semantic consumers. The source
@@ -148,6 +152,8 @@ func (a *application) searchRunEvidence(ctx context.Context, job, query string) 
 	}
 	groups:=make([]chatResultGroup,len(queries))
 	counts:=make([]int,len(queries))
+    folded:=make([]string,len(queries))
+    for i,q:=range queries{folded[i]=strings.ToLower(q)}
 	indexed,missing,stale,unreadable:=0,0,0,0
 	for i:=0;i<s.fileCount;i++ {
 		if err:=ctx.Err();err!=nil{return chatReply{},err}
@@ -160,8 +166,9 @@ func (a *application) searchRunEvidence(ctx context.Context, job, query string) 
 		indexed++
 		relative,err:=filepath.Rel(s.manifest.Root,path)
 		if err!=nil { relative=filepath.Base(path) }
-		for j,q:=range queries {
-			field:=runEvidenceMatch(rec,path,q)
+		fields:=evidenceSearchFields(rec,path)
+        for j,q:=range folded {
+			field:=fields.match(q)
 			if field=="" { continue }
 			counts[j]++
 			if len(groups[j].Files)<runEvidenceMaxHits {

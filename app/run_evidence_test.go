@@ -34,3 +34,12 @@ func TestRunEvidenceQueryBounds(t *testing.T) {
 	p,ok:=immediateChatPlan("search indexed files for anxiety; grief")
 	if !ok || p.Action!="search_run_evidence" || p.Query!="anxiety; grief"{t.Fatal(p,ok)}
 }
+
+func TestRunEvidenceRejectsTrailingData(t *testing.T) {
+    s:=&session{dir:t.TempDir(),fileCount:1}
+    if err:=s.saveRunEvidence(0,stamp{ID:"file",Size:1},evidence{Text:"data"},decision{});err!=nil{t.Fatal(err)}
+    path:=evidenceRecordPath(s.evidenceDir(),0)
+    raw,err:=os.ReadFile(path);if err!=nil{t.Fatal(err)}
+    if err=os.WriteFile(path,append(raw,[]byte("{}")...),0600);err!=nil{t.Fatal(err)}
+    if _,err=readRunEvidence(s.evidenceDir(),0);err==nil{t.Fatal("multiple JSON values accepted")}
+}

@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 )
@@ -24,11 +23,10 @@ type storedSemanticVector struct {
 func readSemanticVector(dir,text string) (semanticVector,bool) {
 	key:=semanticInputKey(text)
 	path:=filepath.Join(dir,key+".json")
-	info,err:=os.Lstat(path)
-	if err!=nil || !info.Mode().IsRegular() || linked(info) || info.Size()>64<<10 {return nil,false}
-	f,err:=os.Open(path);if err!=nil{return nil,false};defer f.Close()
+	data,err:=readBoundedLocalFile(path,64<<10)
+	if err!=nil{return nil,false}
 	var rec storedSemanticVector
-	if json.NewDecoder(io.LimitReader(f,64<<10)).Decode(&rec)!=nil || rec.Key!=key || rec.Model!=embeddingResource.sum || rec.Protocol!=embeddingProtocol{return nil,false}
+	if json.Unmarshal(data,&rec)!=nil || rec.Key!=key || rec.Model!=embeddingResource.sum || rec.Protocol!=embeddingProtocol{return nil,false}
 	v,err:=normalizeSemanticVector(rec.Vector)
 	return v,err==nil
 }

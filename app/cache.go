@@ -4,8 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"io"
-	"os"
 	"path/filepath"
 )
 
@@ -69,13 +67,12 @@ func cachePath(dir, path string, vision bool) string {
 }
 
 func readCache(path string, st stamp) (assessmentCache, bool) {
-	f, err := os.Open(path)
+	data, err := readBoundedLocalFile(path, 2<<20)
 	if err != nil {
 		return assessmentCache{}, false
 	}
-	defer f.Close()
 	var c assessmentCache
-	if json.NewDecoder(io.LimitReader(f, 2<<20)).Decode(&c) != nil || c.Stamp != st || c.EvidenceVersion != evidenceVersion {
+	if json.Unmarshal(data,&c) != nil || c.Stamp != st || c.EvidenceVersion != evidenceVersion {
 		return assessmentCache{}, false
 	}
 	return c, true
