@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"localrenamer/internal/semantic"
 	"math"
 	"os"
 	"path/filepath"
@@ -25,7 +26,7 @@ const embeddingBase = "https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-g
 
 var embeddingResource = resource{"bge-small-en-v1.5-f16.gguf", "f0b2fef971e8366438bfd2d9aefea1b0115919389448806d290237f638bae999", 67308128}
 
-type semanticVector []float32
+type semanticVector = semantic.Vector
 
 func normalizeSemanticVector(v semanticVector) (semanticVector, error) {
 	if len(v) != embeddingDimension {

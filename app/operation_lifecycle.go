@@ -6,6 +6,17 @@ import (
 	"time"
 )
 
+// operationState owns active work, cancellation, completion and transient
+// cleanup proposals. Its fields are protected by the application mutex.
+type operationState struct {
+	scanActive           bool
+	cleanup              []proposalRow
+	cleanupThrough       int
+	cancel, pickerCancel context.CancelFunc
+	jobDone, pickerDone  chan struct{}
+	pause                bool
+}
+
 func (a *application) begin(phase string) context.Context {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel

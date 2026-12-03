@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"sync"
@@ -35,21 +34,16 @@ type view struct {
 }
 
 type application struct {
+	operationState
 	tests                   testRunState
 	chat                    chatSession
 	online                  *onlineLookup
-	scanActive              bool
 	profiles                profiles
-	cleanup                 []proposalRow
-	cleanupThrough          int
 	bridgeKey               string
 	mu                      sync.Mutex
 	home, backend, modelDir string
 	s                       *session
 	v                       view
-	cancel, pickerCancel    context.CancelFunc
-	jobDone, pickerDone     chan struct{}
-	pause                   bool
 }
 
 func dataHome() (string, error) {

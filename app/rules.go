@@ -240,6 +240,14 @@ func (a *application) getRules() ruleSet {
 	return ruleSet{Revision: a.profiles.Revision, Rules: a.activeSettings().Naming, Formats: namingFormats}
 }
 
+// changeRules is the shared revision and payload admission for rule edits.
+func (a *application) changeRules(revision *uint64, rules *namingRules) error {
+	if revision == nil || rules == nil {
+		return errors.New("Provide the current rule revision and complete naming rules")
+	}
+	return a.updateRules(*revision, *rules)
+}
+
 func (a *application) updateRules(revision uint64, r namingRules) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()

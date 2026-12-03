@@ -38,7 +38,7 @@ func server(a *application) *http.Server {
 			return
 		}
 		switch r.URL.Path {
-		case "/app.js", "/chat.js", "/operations.js", "/review.js", "/console.js":
+		case "/app.js", "/settings.js", "/chat.js", "/operations.js", "/review.js", "/console.js":
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		case "/style.css":
 			w.Header().Set("Content-Type", "text/css; charset=utf-8")

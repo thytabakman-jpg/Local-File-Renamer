@@ -1,6 +1,6 @@
-# Local File Renamer 4.8
+# Local File Renamer 4.9
 
-The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.8 consolidates evidence-cache admission and shared semantic processing, and preserves sampled media evidence for saved-run search. The latest qualified Windows x64 installer is available from the release link below.
+The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.9 isolates pure semantic scoring, groups operation lifecycle state, separates frontend settings, and aligns persistent MCP settings authorization. Version 4.8 consolidated evidence-cache admission and shared semantic processing, and preserved sampled media evidence for saved-run search. The latest qualified Windows x64 installer is available from the release link below.
 
 **Download:** [Latest Windows Setup (.exe)](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest/download/LocalFileRenamer-Setup.exe). The [latest release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) is the sole authoritative distribution location.
 
@@ -138,7 +138,7 @@ For a controlled comparison, enable **Record file hashes for a controlled compar
 
 **Allow ChatGPT to inspect and control this scan** is on when the app opens. Uncheck it to disable the connection for that session. Configure a local STDIO MCP client to launch `%LOCALAPPDATA%\Programs\Local File Renamer MCP\LocalFileRenamer-MCP.exe` using the expanded full path and no arguments. The stable launcher passes `--mcp` to the currently installed version; the Start menu shortcut is for opening the desktop app, not configuring MCP. The connection is authenticated and uses loopback. Check **renamer_capabilities** for the live app version and API. Status and aggregate reports omit filenames. Proposals and optional detailed reports contain paths.
 
-The connection can start and pause scans, read proposed changes and reports, manage profiles and rules, correct classifications or filenames, reassess selections, apply authorised selections, and undo an identified run. For `renamer_undo`, read the current job and revision from `renamer_status` and obtain explicit authorization for that revision. Older MCP clients without the revision parameter must reconnect using the updated launcher. For example, a single `renamer_start` call with a folder, `scope_mode: "selected"`, `include_extensions: [".pdf"]`, and `changes: {"execution.mode": "review"}` starts a PDF-only run without altering the active profile. Use the returned job ID with `renamer_status`. Use `renamer_get_settings` with specific field names for compact reads and `renamer_patch_settings` to save or reset an existing profile. The app and connection share validation, conflict checks, and the undo journal. The app can scan and apply changes independently.
+The connection can start and pause scans, read proposed changes and reports, manage profiles and rules, correct classifications or filenames, reassess selections, apply authorised selections, and undo an identified run. Persistent MCP settings mutations (`renamer_patch_settings`, `renamer_save_profile`, `renamer_restore_profile`, and `renamer_update_rules`) require explicit user authorization and the current settings revision. Reconnect older clients to refresh the version 6 tool schema. For `renamer_undo`, read the current job and revision from `renamer_status` and obtain explicit authorization for that revision. Older MCP clients without the revision parameter must reconnect using the updated launcher. For example, a single `renamer_start` call with a folder, `scope_mode: "selected"`, `include_extensions: [".pdf"]`, and `changes: {"execution.mode": "review"}` starts a PDF-only run without altering the active profile. Use the returned job ID with `renamer_status`. Use `renamer_get_settings` with specific field names for compact reads and `renamer_patch_settings` to save or reset an existing profile. The app and connection share validation, conflict checks, and the undo journal. The app can scan and apply changes independently.
 
 ## Architecture and development guide
 
@@ -161,11 +161,11 @@ The startup entry point, HTTP transport, read routes and action adapter have sep
 
 ### File ownership map
 
-Use this map before changing functionality. Locate the operational owner first; keep interface adapters small and do not duplicate domain rules merely to expose another command. The Go files in `app/` share a package, so these ownership boundaries are conventions, not compiler-enforced package isolation.
+Use this map before changing functionality. Locate the operational owner first; keep interface adapters small and do not duplicate domain rules merely to expose another command. The Go files in `app/` share a package, so most ownership boundaries remain conventions; pure semantic folder scoring now has a compiler-enforced dependency boundary in `internal/semantic`. Keep the transaction, journal and revision gates together until their dependencies can be separated without changing recovery semantics.
 
 | Responsibility | Authoritative implementation locations |
 | --- | --- |
-| Application construction, lifecycle, scan orchestration and shared view | `app.go` (application state and construction), `operation_lifecycle.go` (operation lifecycle), `scan_runner.go` (scan execution), `session_view.go` (view projection) |
+| Application construction, lifecycle, scan orchestration and shared view | `app.go` (application state and construction), `operation_lifecycle.go` (operation state, cancellation and lifecycle), `scan_runner.go` (scan execution), `session_view.go` (view projection) |
 | Scan configuration, scope, inventory and start/resume | `scan_setup.go`; `scan_operations.go` owns operation result queries and duplicate scanning |
 | Evidence preparation, OCR, model assessment and final decision | `evidence_prepare.go` (preparation and prefetch), `worker.go` (inspection and final decision), `proposal_build.go` (proposal records and persistence handoff), `extract.go`, `ocr*.go`, `media*.go`, `scan_model.go`, `model.go`, `cache.go`, `online.go` |
 | Classification, filename rules and document-specific naming | `classification.go`, `naming.go`, `rules.go`, `title_style.go`, `article_front_matter.go`, `image_names.go`, `versions.go` |
@@ -175,14 +175,14 @@ Use this map before changing functionality. Locate the operational owner first; 
 | Journal validation, durable state transitions, conflict checks and recovery | `journal.go` (storage), `journal_types.go` (schema), `journal_validation.go`, `journal_projection.go`, `filesystem_guards.go`, `rename_transaction.go`, `metadata_journal.go`, `integrity.go`; metadata evidence/repair in `metadata.go` |
 | Review queries and previews; diagnostics, export and completion | `review_preview.go`, `flagged_review.go`, `diagnostics.go`, `completion.go` |
 | Profiles, resource settings and permissions | `settings.go`, `rules.go` |
-| Browser HTTP interface and presentation | `http_server.go`, `http_read_routes.go`, `http_actions.go`, `desktop.go`; `main.go` owns startup; `ui/index.html`, `ui/app.js`, `ui/operations.js`, `ui/review.js`, `ui/preview.js`, `ui/chat.js`, `ui/console.js`, `ui/style.css` |
+| Browser HTTP interface and presentation | `http_server.go`, `http_read_routes.go`, `http_actions.go`, `desktop.go`; `main.go` owns startup; `ui/index.html`, `ui/app.js`, `ui/settings.js` (profile and cache presentation), `ui/operations.js`, `ui/review.js`, `ui/preview.js`, `ui/chat.js`, `ui/console.js`, `ui/style.css` |
 | ChatGPT Work/MCP interface | `bridge.go` (HTTP admission), `bridge_commands.go` (commands), `bridge_tools.go` (tool definitions), `bridge_mcp.go` (STDIO transport), `bridge_results.go` (queries); stable launcher in `../launcher/`, `../internal/mcplaunch/` |
 | Local chat | `local_chat.go` (turn coordination), `local_chat_planning.go`, `local_chat_model.go`, `local_chat_actions.go`, `local_chat_approval.go`, `local_chat_controls.go` (settings and scan setup), `local_chat_results.go`, `local_chat_online.go` |
 | Searchable saved evidence and source admission | `run_evidence.go` |
 | Disposable cache and cache management | `cache.go`, `cache_management.go`; HTTP adapter in `cache_http.go`; bounded file admission in `filesystem_guards.go`; diagnostic trace ownership in `model_trace.go` |
 | Embedding protocol and model verification | `embedding.go`; shared process lifecycle in `model.go` |
 | Content-addressed derived vectors | `embedding_store.go`; shared local-data validation in `cache_management.go` |
-| Pure folder-profile scoring | `folder_profile.go` |
+| Pure folder-profile scoring | `../internal/semantic/profile.go`; `folder_profile.go` adapts the package to existing application types |
 | Semantic evidence, model task admission and review refinement | `semantic_evidence.go`, `semantic_task.go`, `semantic_experiment.go`, `semantic_sort.go`; HTTP, chat and MCP adapters share the same domain operation |
 | Advisory document relationship and reference analysis | `document_relationship.go`, `file_references.go`; duplicate comparison in `duplicate_review.go` |
 | Folder evidence arbitration | `folder_arbitration.go` |
