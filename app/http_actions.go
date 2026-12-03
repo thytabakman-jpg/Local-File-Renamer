@@ -215,7 +215,7 @@ func (a *application) executeHTTPAction(w http.ResponseWriter, r *http.Request, 
 	case "pause":
 		a.pauseRun()
 	case "undo":
-		err = a.undo()
+		err = a.undoJobRevision(q.ID, q.Revision)
 	case "model":
 		err = a.download()
 	case "select":

@@ -62,7 +62,11 @@ func (s *session) accept(r record) {
 		s.acceptBatchApproval(r)
 	case "advance":
 		s.index = r.Index + 1
-	case "intent", "undo-intent", "single-intent", "metadata-intent", "metadata-undo-intent", "recycle-intent":
+	case "intent", "undo-intent", "single-intent", "metadata-intent", "metadata-undo-intent":
+		s.planRevision++
+		s.pending = &r
+	case "recycle-intent":
+		// Exact duplicate plans retain their original revision during retry.
 		s.pending = &r
 	case "exact-batch-approved":
 		s.acceptExactBatchApproval(r)
@@ -82,6 +86,7 @@ func (s *session) accept(r record) {
 	case "result":
 		s.acceptRenameResult(r)
 	case "metadata-result":
+		s.planRevision++
 		s.pending = nil
 		s.metadataIndex++
 		if r.Transaction != nil {
@@ -91,13 +96,16 @@ func (s *session) accept(r record) {
 			s.flags = append(s.flags, r)
 		}
 	case "metadata-undo-result":
+		s.planRevision++
 		s.pending = nil
 		s.metadataUndone++
 		s.restoredStamps[r.Index] = r.Stamp
 	case "undo-result":
+		s.planRevision++
 		s.pending = nil
 		s.undoCount++
 	case "undo-failed":
+		s.planRevision++
 		s.pending = nil
 		s.undoFailures++
 	}

@@ -747,9 +747,12 @@ el("restore-run-folder").onclick = () => {
 el("pause").onclick = () => action("pause");
 el("bridge").onchange = () => action("bridge", {enabled: el("bridge").checked});
 el("model").onclick = () => action(latest.Phase === "download" ? "pause" : "model");
-el("undo").onclick = () => {
-  if (latest.Phase === "undo-paused" || window.confirm("Undo applied file moves, renames, and metadata repairs for this run?")) action("undo");
-};
+function requestUndo(message) {
+  const {Job, Revision, Phase} = latest;
+  if (!Job || Revision == null) return;
+  if (Phase === "undo-paused" || window.confirm(message)) action("undo", {id:Job, revision:Revision});
+}
+el("undo").onclick = () => requestUndo("Undo applied file moves, renames, and metadata repairs for this run?");
 async function applyAllProposals(filter, folder, description) {
   const {Job, Revision} = latest;
   if (!Job || latest.PreviewOnly) return;

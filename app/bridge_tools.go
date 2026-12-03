@@ -54,7 +54,7 @@ func bridgeToolList() []map[string]any {
 		bridgeTool("reassess", "Use cached evidence for assessed file indices, or a group keyed by classification, extension or decision. refresh_assessment requests fresh inference if needed.", map[string]any{"job": str, "revision": integer, "indices": indices, "group": map[string]any{"type": "string", "enum": []string{"classification", "extension", "decision"}}, "value": str, "refresh_assessment": flag}, "job", "revision"),
 		bridgeTool("apply", "Apply authorised indices, optionally overriding Move destinations, or apply an explicitly approved exact duplicate plan_id. Retry that plan with its original revision. Use resume_saved_selection for a saved move or rename selection.", map[string]any{"job": str, "revision": integer, "indices": indices, "plan_id": str, "destinations": map[string]any{"type": "array",
 			"items": toolSchema(map[string]any{"index": integer, "destination": str}, "index", "destination")}, "resume_saved_selection": flag, "authorized": flag}, "job", "revision", "authorized"),
-		bridgeTool("undo", "Undo applied changes for the specified run. Set authorized only with the user's authorization.", map[string]any{"job": str, "authorized": flag}, "job", "authorized"),
+		bridgeTool("undo", "Undo applied changes for the specified run and current revision from status. Set authorized only with the user's authorization.", map[string]any{"job": str, "revision": integer, "authorized": flag}, "job", "revision", "authorized"),
 	}
 }
 

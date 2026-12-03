@@ -317,7 +317,22 @@ func Test25AuthenticatedControlApplyUndoAndJournal(t *testing.T) {
 	if _, err = os.Stat(filepath.Join(root, candidate)); err != nil {
 		t.Fatal(err)
 	}
-	if status, b := call(bridgeCommand{Action: "undo", Job: v.Job, Authorized: true}, key, ""); status != 200 {
+	stale := v.Revision
+	v = a.snapshot()
+	for _, cmd := range []bridgeCommand{
+		{Action: "undo", Job: v.Job, Authorized: true},
+		{Action: "undo", Job: v.Job, Revision: &stale, Authorized: true},
+		{Action: "undo", Job: "wrong-run", Revision: &v.Revision, Authorized: true},
+		{Action: "undo", Job: v.Job, Revision: &v.Revision},
+	} {
+		if status, _ := call(cmd, key, ""); status != 409 {
+			t.Fatalf("invalid undo accepted: %+v", cmd)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, candidate)); err != nil {
+		t.Fatal("rejected undo changed the file", err)
+	}
+	if status, b := call(bridgeCommand{Action: "undo", Job: v.Job, Revision: &v.Revision, Authorized: true}, key, ""); status != 200 {
 		t.Fatalf("%d %s", status, b)
 	}
 	waitForPhase(t, a, "undone")

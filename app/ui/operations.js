@@ -608,9 +608,7 @@ el("apply-moves").onclick = () => {
   }
 };
 el("operation-pause").onclick = () => action("pause");
-el("operation-undo").onclick = () => {
-  if (window.confirm("Undo applied moves for this scan?")) action("undo");
-};
+el("operation-undo").onclick = () => requestUndo("Undo applied moves for this scan?");
 
 el("operation-resume-apply").onclick = () => action("apply", {id:latest.Job, revision:latest.Revision});
 el("move-keep-location").onclick = () => setMoveLocation("");

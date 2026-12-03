@@ -130,6 +130,25 @@ func TestLocalChatPreviewApplyAndUndo(t *testing.T) {
 	if result := send(map[string]string{"Approve": apply.Approval.Token}, true); result.Code != 409 {
 		t.Fatal("reused approval accepted")
 	}
+	// The browser must identify the reviewed run and revision as well.
+	v := app.snapshot()
+	stale := v.Revision + 1
+	for _, q := range []httpActionRequest{
+		{Action: "undo"},
+		{Action: "undo", ID: v.Job},
+		{Action: "undo", ID: v.Job, Revision: &stale},
+		{Action: "undo", ID: "wrong-run", Revision: &v.Revision},
+	} {
+		raw, _ := json.Marshal(q)
+		req := httptest.NewRequest("POST", "http://127.0.0.1:39173/api/action", bytes.NewReader(raw))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != 409 {
+			t.Fatalf("browser accepted unbound undo: %d %s", rec.Code, rec.Body)
+		}
+	}
 	undo := chat("Undo the rename I just made.")
 	if undo.Approval == nil {
 		t.Fatal(undo)
@@ -143,5 +162,16 @@ func TestLocalChatPreviewApplyAndUndo(t *testing.T) {
 	}
 	if queries != 4 {
 		t.Fatal(fmt.Sprintf("unexpected model request count: %d", queries))
+	}
+}
+
+func TestUndoRevisionTracksJournalChanges(t *testing.T) {
+	s := session{restoredStamps: make(map[int]stamp)}
+	for _, kind := range []string{"intent", "metadata-intent", "metadata-result", "undo-intent", "undo-result", "metadata-undo-intent", "metadata-undo-result", "undo-failed"} {
+		before := s.planRevision
+		s.accept(record{Type: kind})
+		if s.planRevision != before+1 {
+			t.Fatalf("%s did not invalidate the prior revision", kind)
+		}
 	}
 }

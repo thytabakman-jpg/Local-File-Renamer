@@ -195,9 +195,9 @@ func (a *application) bridgeAction(cmd bridgeCommand) (any, error) {
 		return a.applyBridgeCommand(cmd, revision())
 	case "undo":
 		if !cmd.Authorized {
-			return nil, errors.New("Undo requires authorization for the specified run")
+			return nil, errors.New("Undo requires authorization for the specified run and revision")
 		}
-		err = a.undoJob(cmd.Job)
+		err = a.undoJobRevision(cmd.Job, cmd.Revision)
 	case "diagnostics":
 		response, err = a.diagnostic(cmd.Job, cmd.IncludeNames)
 	case "pause":

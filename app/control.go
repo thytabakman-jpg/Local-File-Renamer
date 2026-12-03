@@ -262,12 +262,11 @@ func (a *application) undoLocked() error {
 	return nil
 }
 
-func (a *application) undoJob(id string) error { return a.undoJobRevision(id, nil) }
 func (a *application) undoJobRevision(id string, revision *uint64) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if id == "" || id != a.v.Job || revision != nil && *revision != a.v.Revision {
-		return errors.New("Select the run to undo")
+	if id == "" || id != a.v.Job || revision == nil || *revision != a.v.Revision {
+		return errors.New("Review the current run and revision before undoing changes")
 	}
 	return a.undoLocked()
 }

@@ -57,7 +57,7 @@ type bridgeCommand struct {
 }
 
 const appVersion = version.Current
-const bridgeVersion = 4
+const bridgeVersion = 5
 const bridgeResponseLimit = 512 << 10
 
 func bridgeKeyPath(home string) string { return filepath.Join(home, "desktop-connection.key") }
