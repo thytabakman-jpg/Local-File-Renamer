@@ -33,28 +33,12 @@ type decision struct {
 	ReplaceDownloadID             bool
 }
 
-var coursePattern = regexp.MustCompile(`(?i)\b([A-Z]{2,5})[ _-]*([1-9][0-9]{2,3}[A-Z]?)\b`)
-var courseFilename = regexp.MustCompile(`(?i)(?:^| - )([A-Z]{2,5})[ _-]*([1-9][0-9]{2,3}[A-Z]?)(?:$| - )`)
 var separator = regexp.MustCompile(`\s+-\s+`)
 var statusSuffix = regexp.MustCompile(`(?i)(?:\s+|^|\s*[-_([]\s*)(?:final|done|complete|completed|finished)(?:[)\]]|\s)*$`)
 
 var generic = regexp.MustCompile(`(?i)^(?:(?:img|dsc|pxl|photo|image|vid|screen[ _-]?(?:shot|capture)|scan|download|untitled|document|file|book|article|clip|audio|video|export|temp|misc|stuff|new folder|folder|copy)(?:[ _()\[\].-]*\d{0,24})*|\d[\d_. -]*|[\da-f]{16,})$`)
 var defaultMeta = regexp.MustCompile(`(?i)^(untitled|microsoft word|word document|anonymous|unknown|document|image|untitled presentation|book|main|n/a)$`)
-var forbidden = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]`)
-var reserved = regexp.MustCompile(`(?i)^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)`)
-var articleDOI = regexp.MustCompile(`(?i)\b10\.\d{4,9}/\S+`)
-var journalLine = regexp.MustCompile(`(?im)^[^\n.]{0,45}\b(?:journal of|transactions on|proceedings of)\b[^\n.]{3,100}$`)
-var journalContext = regexp.MustCompile(`(?i)\b(?:ISSN|volume\s+\d|vol\.?\s+\d|published|copyright|abstract|research article)\b|©`)
-var articleMarker = regexp.MustCompile(`(?im)^\s*(?:research article|original article|review article|brief report)\s*$`)
-var publicationDetails = regexp.MustCompile(`(?i)\b(?:ISSN|vol(?:ume)?\.?\s*\d+|issue\s*\d+|no\.\s*\d+|pages?\s+\d+[–-]\d+|published online|first published)\b`)
-var explicitVenue = regexp.MustCompile(`(?im)^\s*(?:journal|publication|published in)\s*:\s*([^\n]{3,140})$`)
-var proceedingsVenue = regexp.MustCompile(`(?im)^\s*(?:PNAS|Nature|Science|Cell|PLOS\s+[\pL ]{2,45}|Proceedings of the National Academy of Sciences)\s*$`)
-var courseContext = regexp.MustCompile(`(?im)^\s*(?:course(?: code| number)?|class|section|assignment)\s*[:\-]\s*([^\n]{3,130})$`)
-var courseCoverCode = regexp.MustCompile(`(?m)^\s*[A-Z]{2,5}[ -]+[1-9][0-9]{2,3}[A-Z]?\s*(?:[:–-][^\n]+)?$`)
-var courseCoverContext = regexp.MustCompile(`(?i)\b(?:submitted (?:to|for)|instructor|professor|semester|syllabus|rubric|course assignment|university)\b`)
 var presentationMarker = regexp.MustCompile(`(?i)\b(?:slides|slide deck|slideshow|presentation)\b`)
-var academicBookSignal = regexp.MustCompile(`(?i)\b(?:university press|textbook|academic press)\b`)
-var bookSignal = regexp.MustCompile(`(?i)\b(?:ISBN(?:-1[03])?\s*:?\s*(?:97[89][ -]?)?(?:\d[ -]?){9}[\dX]|library of congress cataloging(?:-in-publication)?)\b`)
 var titleHeading = regexp.MustCompile(`(?i)^(?:abstract|contents|table of contents|chapter\s+\d|copyright|all rights reserved|untitled|doi\b|ISBN\b)`)
 var yearLine = regexp.MustCompile(`(?im)^.{0,38}(?:copyright|©|published|publication date|\bvolume\b).{0,95}$`)
 var punctuation = regexp.MustCompile(`[^\pL\pN]+`)
@@ -90,54 +74,7 @@ func extension(name string) string {
 	}
 	return ext
 }
-func baseName(name string) string                { return strings.TrimSuffix(name, extension(name)) }
-func makeName(parts []string, ext string) string { return defaultRules.makeName(parts, ext) }
-
-func (r namingRules) makeName(parts []string, ext string) string {
-	var safe []string
-	for _, part := range parts {
-		part = r.renderPart(strings.Trim(clean(forbidden.ReplaceAllString(part, " ")), " ."))
-		if part != "" {
-			safe = append(safe, part)
-		}
-	}
-	if len(safe) == 0 {
-		return ""
-	}
-	// Keep the leading citation fields and journal/publisher even when the title is long.
-	for windowsNameLength(strings.Join(safe, r.Separator)+ext) > r.MaxLength {
-		longest := 0
-		for i, part := range safe {
-			if len([]rune(part)) > len([]rune(safe[longest])) {
-				longest = i
-			}
-		}
-		runes := []rune(safe[longest])
-		if len(runes) < 8 {
-			break
-		}
-		safe[longest] = strings.TrimRight(string(runes[:len(runes)-1]), " .")
-	}
-	title := strings.Join(safe, r.Separator)
-	if reserved.MatchString(title) {
-		title = "File - " + title
-	}
-	return title + ext
-}
-
-func getCourse(s string, filename bool) string {
-	p := coursePattern
-	if filename {
-		p = courseFilename
-	}
-	for _, m := range p.FindAllStringSubmatch(s, -1) {
-		prefix := strings.ToUpper(m[1])
-		if !slices.Contains([]string{"VOL", "ISBN", "HTTP", "PAGE", "FIG", "YEAR", "TABLE", "NO", "ISSN", "COPY"}, prefix) {
-			return prefix + " " + strings.ToUpper(m[2])
-		}
-	}
-	return ""
-}
+func baseName(name string) string { return strings.TrimSuffix(name, extension(name)) }
 
 func citationParts(stem string) (author, year, title, venue string) {
 	parts := separator.Split(titleSpaces(alternateSeparator.Replace(stem)), -1)
@@ -229,72 +166,6 @@ func validTitleContinuation(line string) bool {
 	return meaningful(line) && !strings.ContainsAny(line, "@{}<>\t") && !strings.HasSuffix(line, ".") &&
 		!titleHeading.MatchString(line) && !strings.HasPrefix(lower, "by ") &&
 		!strings.HasPrefix(lower, "author") && !strings.HasPrefix(lower, "https://")
-}
-
-func publicationKind(ext string, e evidence, a assessment) string {
-	if !slices.Contains([]string{".pdf", ".epub", ".docx", ".docm", ".odt"}, ext) {
-		return ""
-	}
-	front := chars(e.Text, 5500)
-	book := e.Kind == "book" || bookSignal.MatchString(front)
-	venue := publicationVenue(front, e)
-	doi := articleDOI.MatchString(chars(front, 2400))
-	articleDetails := venue != "" && journalContext.MatchString(front) ||
-		doi && (publicationDetails.MatchString(front) || articleMarker.MatchString(front)) ||
-		articleMarker.MatchString(front) && publicationDetails.MatchString(front)
-	if e.Kind != "book" && articleDetails {
-		return "article"
-	}
-	if book {
-		if academicBookSignal.MatchString(front + " " + e.Publisher) {
-			return "academic_book"
-		}
-		return "book"
-	}
-	if doi && a.Kind == "article" && oneOfFirstLines(a.Title, front) {
-		return "article"
-	}
-	return ""
-}
-
-func publicationVenue(text string, e evidence) string {
-	if meaningful(e.Venue) {
-		return e.Venue
-	}
-	if m := explicitVenue.FindStringSubmatch(text); m != nil {
-		return clean(m[1])
-	}
-	if venue := clean(journalLine.FindString(text)); meaningful(venue) {
-		return venue
-	}
-	if venue := clean(proceedingsVenue.FindString(text)); venue != "" {
-		return venue
-	}
-	if strings.Contains(strings.ToLower(text), "10.1073/pnas.") {
-		return "PNAS"
-	}
-	return ""
-}
-
-func courseworkCode(name string, e evidence, paper paperName) string {
-	if !slices.Contains([]string{".pdf", ".docx", ".docm", ".doc", ".odt", ".rtf", ".txt"}, strings.ToLower(extension(name))) {
-		return ""
-	}
-	front := chars(e.Text, 2000)
-	for _, m := range courseContext.FindAllStringSubmatch(front, -1) {
-		if code := getCourse(m[1], false); code != "" {
-			return code
-		}
-	}
-	if courseCoverContext.MatchString(front) {
-		if code := getCourse(courseCoverCode.FindString(front), false); code != "" {
-			return code
-		}
-	}
-	if strings.HasPrefix(paper.course, "MCC ") && meaningful(paper.title) && !presentationMarker.MatchString(paper.title) {
-		return paper.course
-	}
-	return ""
 }
 
 func decide(name string, e evidence, a assessment, modelUsed bool) decision {

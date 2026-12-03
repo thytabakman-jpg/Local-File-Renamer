@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -91,10 +92,10 @@ func defaultSettings() scanSettings {
 	return scanSettings{
 		Scope:     scanScope{Subfolders: true},
 		Naming:    defaultRules,
-		Evidence:  evidenceSettings{2, 4, 10000, true, false, "local_model", 2, 512, "sparse_or_ambiguous", "enabled", false},
-		AI:        aiSettings{"configured", "", 300, 180, "unresolved", false},
-		Resources: resourceSettings{3, 4, 1, 192, "below_normal"},
-		Recovery:  recoverySettings{"propose_with_warning", 1, 1, 0},
+		Evidence:  evidenceSettings{PDFPages: 2, ExtraPDFPages: 4, TextBytes: 10000, UseOCR: true, OCREngine: "local_model", OCRPages: 2, ImageEdge: 512, DeepenOn: "sparse_or_ambiguous", OnlineDates: "enabled"},
+		AI:        aiSettings{Model: "configured", ResponseTokens: 300, TimeoutSeconds: 180, Invoke: "unresolved"},
+		Resources: resourceSettings{Threads: 3, BatchThreads: 4, Workers: 1, DecodeMemoryMiB: 192, Priority: "below_normal"},
+		Recovery:  recoverySettings{Uncertainty: "propose_with_warning", RequestRetries: 1, ProcessRestarts: 1},
 		Cache:     cacheSettings{ReuseEvidence: true, ReuseAssessment: true},
 		Execution: executionSettings{Mode: "review", AutoKinds: []string{"article", "academic_book", "book", "course_paper"}},
 	}
@@ -180,24 +181,26 @@ var settingsSpecs = map[string]settingSpec{
 var settingsExtension = regexp.MustCompile(`^\.[A-Za-z0-9.]{1,16}$`)
 
 func validateSettings(s scanSettings) error {
-	s = withOnlineDefault(s)
-	data, err := json.Marshal(s)
+	s = withEvidenceDefaults(s)
+	groups, err := settingsFields(s)
 	if err != nil {
-		return err
-	}
-	var groups map[string]map[string]any
-	if err = json.Unmarshal(data, &groups); err != nil {
 		return err
 	}
 	for field, spec := range settingsSpecs {
 		group, key, _ := strings.Cut(field, ".")
-		value, _ := groups[group][key].(string)
-		if len(spec.Values) != 0 && !slices.Contains(spec.Values, value) {
-			return fmt.Errorf("%s has an unsupported value", spec.Label)
+		raw, exists := groups[group][key]
+		if !exists {
+			return fmt.Errorf("Missing setting %q", field)
+		}
+		if len(spec.Values) != 0 {
+			var value string
+			if json.Unmarshal(raw, &value) != nil || !slices.Contains(spec.Values, value) {
+				return fmt.Errorf("%s has an unsupported value", spec.Label)
+			}
 		}
 		if spec.Min != nil {
-			value, _ := groups[group][key].(float64)
-			if value < float64(*spec.Min) || value > float64(*spec.Max) {
+			var value float64
+			if json.Unmarshal(raw, &value) != nil || value < float64(*spec.Min) || value > float64(*spec.Max) {
 				return fmt.Errorf("%s must be between %d and %d", spec.Label, *spec.Min, *spec.Max)
 			}
 		}
@@ -265,7 +268,7 @@ func readProfiles(home string) (profiles, error) {
 		return p, errors.New("Active profile is missing")
 	}
 	for name, settings := range saved.Profiles {
-		settings = withOnlineDefault(settings)
+		settings = withEvidenceDefaults(settings)
 		saved.Profiles[name] = settings
 		if err := validateSettings(settings); err != nil {
 			return p, err
@@ -343,7 +346,7 @@ func (a *application) saveProfileLocked(revision uint64, name string, settings *
 		next.Profiles[key] = value
 	}
 	if settings != nil {
-		next.Profiles[name] = withOnlineDefault(*settings)
+		next.Profiles[name] = withEvidenceDefaults(*settings)
 	}
 	if len(next.Profiles) > 20 {
 		return errors.New("Use at most 20 profiles")
@@ -363,7 +366,7 @@ func (a *application) saveProfileLocked(revision uint64, name string, settings *
 
 func (s *session) settings() scanSettings {
 	if s.manifest.Settings != nil {
-		return withOnlineDefault(*s.manifest.Settings)
+		return withEvidenceDefaults(*s.manifest.Settings)
 	}
 	opts := defaultSettings()
 	if s.manifest.Rules != nil {
@@ -376,7 +379,7 @@ func (s *session) settings() scanSettings {
 	return opts
 }
 
-func withOnlineDefault(s scanSettings) scanSettings {
+func withEvidenceDefaults(s scanSettings) scanSettings {
 	if s.Evidence.OCREngine == "" {
 		s.Evidence.OCREngine = "local_model"
 	}
@@ -386,27 +389,36 @@ func withOnlineDefault(s scanSettings) scanSettings {
 	return s
 }
 
-// patchSettings replaces only the named fields, leaving all other profile values intact.
-func patchSettings(settings scanSettings, changes map[string]json.RawMessage) (scanSettings, error) {
+// settingsFields is the shared field representation used for validation, reads and edits.
+func settingsFields(settings scanSettings) (map[string]map[string]json.RawMessage, error) {
 	data, err := json.Marshal(settings)
 	if err != nil {
-		return settings, err
+		return nil, err
 	}
 	var tree map[string]map[string]json.RawMessage
 	if err := json.Unmarshal(data, &tree); err != nil {
+		return nil, err
+	}
+	return tree, nil
+}
+
+// patchSettings replaces only the named fields, leaving all other profile values intact.
+func patchSettings(settings scanSettings, changes map[string]json.RawMessage) (scanSettings, error) {
+	tree, err := settingsFields(settings)
+	if err != nil {
 		return settings, err
 	}
 	for field, value := range changes {
 		if _, known := settingsSpecs[field]; !known {
 			return settings, fmt.Errorf("Unknown setting %q", field)
 		}
-		if string(value) == "null" {
+		if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
 			return settings, fmt.Errorf("Supply a value for %s or use reset", field)
 		}
 		group, key, _ := strings.Cut(field, ".")
 		tree[group][key] = value
 	}
-	data, err = json.Marshal(tree)
+	data, err := json.Marshal(tree)
 	if err != nil {
 		return settings, err
 	}
@@ -418,12 +430,8 @@ func patchSettings(settings scanSettings, changes map[string]json.RawMessage) (s
 }
 
 func settingValue(settings scanSettings, field string) (json.RawMessage, error) {
-	data, err := json.Marshal(settings)
+	tree, err := settingsFields(settings)
 	if err != nil {
-		return nil, err
-	}
-	var tree map[string]map[string]json.RawMessage
-	if err := json.Unmarshal(data, &tree); err != nil {
 		return nil, err
 	}
 	group, key, _ := strings.Cut(field, ".")

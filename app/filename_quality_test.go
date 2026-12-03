@@ -334,3 +334,51 @@ func Test25AuthenticatedControlApplyUndoAndJournal(t *testing.T) {
 		t.Fatalf("%+v", receipt)
 	}
 }
+
+func TestDisabledModelStartupIsRejected(t *testing.T) {
+	opts := defaultSettings()
+	for _, selection := range []string{"off", "configured"} {
+		t.Setenv("LOCAL_RENAMER_MODEL_PROFILE", "off")
+		opts.AI.Model = selection
+		for _, vision := range []bool{false, true} {
+			model, err := startModelWith(context.Background(), "", t.TempDir(), "", opts, vision)
+			if model != nil || !hasModelFailure(err, modelUnavailable) {
+				t.Fatalf("disabled model started: %s vision=%v model=%v error=%v", selection, vision, model, err)
+			}
+		}
+	}
+}
+
+func TestSettingsSchemaAndPatchBoundaries(t *testing.T) {
+	opts := defaultSettings()
+	if err := validateSettings(opts); err != nil {
+		t.Fatal(err)
+	}
+	fields, err := settingsFields(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for group, values := range fields {
+		for key := range values {
+			if _, ok := settingsSpecs[group+"."+key]; !ok {
+				t.Fatalf("unregistered setting %s.%s", group, key)
+			}
+		}
+	}
+	for field := range settingsSpecs {
+		group, key, _ := strings.Cut(field, ".")
+		if _, ok := fields[group][key]; !ok {
+			t.Fatalf("registered setting missing: %s", field)
+		}
+	}
+	if _, err := patchSettings(opts, map[string]json.RawMessage{"scope.subfolders": json.RawMessage(" null ")}); err == nil {
+		t.Fatal("null patch was accepted")
+	}
+	changed, err := patchSettings(opts, map[string]json.RawMessage{"resources.threads": json.RawMessage("2")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed.Resources.Threads != 2 || changed.AI != opts.AI || changed.Evidence != opts.Evidence {
+		t.Fatal("patch modified an unrelated setting")
+	}
+}

@@ -38,6 +38,9 @@ var namingFormats = map[string]string{
 	"course_paper":  "Paper Title - Course Code - Version",
 }
 
+var forbidden = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]`)
+var reserved = regexp.MustCompile(`(?i)^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)`)
+
 var spacedDash = regexp.MustCompile(`(?:\s+-\s*|\s*-\s+)`)
 var spellingWord = regexp.MustCompile(`^[\pL\pM]+$`)
 
@@ -99,6 +102,40 @@ func (r namingRules) renderPart(part string) string {
 		})
 	}
 	return readableTitle(part)
+}
+
+func makeName(parts []string, ext string) string { return defaultRules.makeName(parts, ext) }
+
+func (r namingRules) makeName(parts []string, ext string) string {
+	var safe []string
+	for _, part := range parts {
+		part = r.renderPart(strings.Trim(clean(forbidden.ReplaceAllString(part, " ")), " ."))
+		if part != "" {
+			safe = append(safe, part)
+		}
+	}
+	if len(safe) == 0 {
+		return ""
+	}
+	// Keep the leading citation fields and journal/publisher even when the title is long.
+	for windowsNameLength(strings.Join(safe, r.Separator)+ext) > r.MaxLength {
+		longest := 0
+		for i, part := range safe {
+			if len([]rune(part)) > len([]rune(safe[longest])) {
+				longest = i
+			}
+		}
+		runes := []rune(safe[longest])
+		if len(runes) < 8 {
+			break
+		}
+		safe[longest] = strings.TrimRight(string(runes[:len(runes)-1]), " .")
+	}
+	title := strings.Join(safe, r.Separator)
+	if reserved.MatchString(title) {
+		title = "File - " + title
+	}
+	return title + ext
 }
 
 func (r namingRules) cleanName(name string, folder bool) string {

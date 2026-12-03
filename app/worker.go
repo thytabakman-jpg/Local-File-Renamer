@@ -125,7 +125,6 @@ func finalizeInspectionDecision(d decision, check inspection, name string, e evi
 
 func inspectPrepared(ctx context.Context, s *session, assess assessFile, transcribe transcribePage, i int, override string, refresh bool, opts scanSettings, pre *preparedEvidence) (result decision, original stamp, failure error) {
 	started := time.Now()
-	rules := opts.Naming
 	defer func() {
 		result.Inspection.TotalMS = max(elapsedMS(started), result.Inspection.ReadMS+result.Inspection.OCRMS+result.Inspection.ModelMS)
 	}()
@@ -192,6 +191,21 @@ func inspectPrepared(ctx context.Context, s *session, assess assessFile, transcr
 		}
 		return d, st, ctx.Err()
 	}
+
+	return inspectNaming(ctx, s, assess, transcribe, i, override, refresh, opts, pre, &e, ocrStatus, ocrMS, ocrErr), st, ctx.Err()
+}
+
+// inspectNaming owns naming assessment after evidence preparation and routing.
+// The evidence pointer retains later confirmed publication details for saved-run evidence.
+func inspectNaming(ctx context.Context, s *session, assess assessFile, transcribe transcribePage, i int, override string, refresh bool, opts scanSettings, pre *preparedEvidence, source *evidence, ocrStatus string, ocrMS int64, ocrErr error) decision {
+	item := s.manifest.Items[i]
+	name := filepath.Base(item.Path)
+	rules := opts.Naming
+	vision := assess != nil
+	cacheName := stableCachePath(s.cacheDir, item.Path, vision, pre.Stamp)
+	cached, reused, readMS := pre.Cached, pre.Reused, pre.ReadMS
+	e := *source
+	defer func() { *source = e }()
 	check := inspection{Text: strings.TrimSpace(e.Text) != "", Image: len(e.Photo) > 0,
 		Metadata: e.Title != "" || e.Author != "" || e.Year != "" || e.Venue != "" || e.Publisher != "" || e.Kind != "" || e.Summary != "",
 		AI:       "Off", Detail: e.Note, OCR: ocrStatus, ReadMS: readMS, OCRMS: ocrMS}
@@ -281,16 +295,7 @@ func inspectPrepared(ctx context.Context, s *session, assess assessFile, transcr
 	destination, sortNote := s.sortIndex.suggest(item.Path, e, a, used)
 	d.Folder, d.Note = destination, joinNote(d.Note, sortNote)
 	if s.manifest.RepairMetadata {
-		d.Metadata = suggestMetadata(name, e, a)
-		if d.Metadata != nil && d.Metadata.Title != "" {
-			d.Metadata.Title = readableTitle(d.Metadata.Title)
-			if d.Metadata.Title == d.Metadata.OldTitle {
-				d.Metadata.Title = ""
-			}
-			if d.Metadata.Title == "" && d.Metadata.Author == "" {
-				d.Metadata = nil
-			}
-		}
+		d.Metadata = formattedMetadataSuggestion(name, e, a)
 	}
 	if modelErr != nil && check.AI == modelTimeout && opts.AI.TimeoutSeconds != 180 && hasModelFailure(modelErr, modelTimeout) {
 		d.Note = strings.ReplaceAll(d.Note, "timed out after 3 minutes", fmt.Sprintf("timed out after %d seconds", opts.AI.TimeoutSeconds))
@@ -298,7 +303,7 @@ func inspectPrepared(ctx context.Context, s *session, assess assessFile, transcr
 	if strings.Contains(d.Note, versionPendingNote) {
 		d.Note = joinNote(d.Note, s.compareVersionCopies(i, d.Name))
 	}
-	return d, st, ctx.Err()
+	return d
 }
 
 func folderDecision(ctx context.Context, path string, assess assessFile, s *session) decision {

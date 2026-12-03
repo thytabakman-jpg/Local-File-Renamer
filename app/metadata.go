@@ -106,6 +106,21 @@ func suggestMetadata(name string, e evidence, a assessment) *metadataEdit {
 	return &metadataEdit{Title: title, Author: author, OldTitle: e.Title, OldAuthor: e.Author}
 }
 
+// formattedMetadataSuggestion applies presentation rules to proposed metadata only.
+func formattedMetadataSuggestion(name string, e evidence, a assessment) *metadataEdit {
+	edit := suggestMetadata(name, e, a)
+	if edit != nil && edit.Title != "" {
+		edit.Title = readableTitle(edit.Title)
+		if edit.Title == edit.OldTitle {
+			edit.Title = ""
+		}
+		if edit.Title == "" && edit.Author == "" {
+			edit = nil
+		}
+	}
+	return edit
+}
+
 func rewriteMetadata(original, extensionHint string, stage *os.File, edit *metadataEdit) (err error) {
 	defer func() {
 		if recover() != nil {
