@@ -47,7 +47,7 @@ The installer keeps app versions in separate directories and installs a stable S
 - To apply reviewed Move File proposals, call `renamer_apply` with the job ID, current revision, approved indices and `authorized: true`. Add `destinations` entries only for the files being redirected. For example, `[{"index":12,"destination":"Counseling Intake"}]` overrides file 12. A destination may be an existing folder inside the scan root or a folder proposed in that run. Relative paths start at the scan root. The app checks the full selection before starting, creates proposed folders during apply, and returns counts and reasons for failed file IDs.
 - A completed Duplicate Check in Review mode on Windows returns `ExactBatch` with an exact-copy plan ID, revision, and counts. The default plan uses the same keepers as the Windows review. After the user explicitly approves that plan, call `renamer_apply` with the job ID, `plan_id`, original `revision`, and `authorized: true`. Retry with the same arguments after an interruption. The receipt distinguishes previously recycled, newly recycled, and remaining copies.
 
-For a focused diagnostic scan, enable **Save local model evidence for diagnostic export** in the model settings. The app keeps the text request, JSON response when available, and engine timing for each captured attempt. Review offers an export per file, and the JSON files are also under the run's `model-evidence` directory. The export records whether an image was attached.
+For a focused diagnostic scan, enable **Save local model evidence for diagnostic export** in the model settings. The app keeps the text request, JSON response when available, and engine timing for each captured attempt. Review offers an export per file, and the JSON files are also under the run's `model-evidence` directory. The export records whether an image was attached. To remove retained prompts and responses, use **Clear selected run’s model diagnostics** in Cache management. This leaves the journal, source files and timing summaries unchanged.
 
 ### Cache management
 
@@ -174,10 +174,10 @@ Use this map before changing functionality. Locate the operational owner first; 
 | Review queries and previews; diagnostics, export and completion | `review_preview.go`, `flagged_review.go`, `diagnostics.go`, `completion.go` |
 | Profiles, resource settings and permissions | `settings.go`, `rules.go` |
 | Browser HTTP interface and presentation | `http_server.go`, `http_read_routes.go`, `http_actions.go`, `desktop.go`; `main.go` owns startup; `ui/index.html`, `ui/app.js`, `ui/operations.js`, `ui/review.js`, `ui/preview.js`, `ui/chat.js`, `ui/console.js`, `ui/style.css` |
-| ChatGPT Work/MCP interface | `bridge.go`, `bridge_results.go`; stable launcher in `../launcher/`, `../internal/mcplaunch/` |
-| Local chat | `local_chat.go`, `local_chat_controls.go` |
+| ChatGPT Work/MCP interface | `bridge.go` (HTTP admission), `bridge_commands.go` (commands), `bridge_tools.go` (tool definitions), `bridge_mcp.go` (STDIO transport), `bridge_results.go` (queries); stable launcher in `../launcher/`, `../internal/mcplaunch/` |
+| Local chat | `local_chat.go` (turn coordination), `local_chat_planning.go`, `local_chat_model.go`, `local_chat_actions.go`, `local_chat_approval.go`, `local_chat_controls.go` (settings and scan setup), `local_chat_results.go`, `local_chat_online.go` |
 | Searchable saved evidence and source admission | `run_evidence.go` |
-| Disposable cache and cache management | `cache.go`, `cache_management.go`; HTTP adapter in `cache_http.go` |
+| Disposable cache and cache management | `cache.go`, `cache_management.go`; HTTP adapter in `cache_http.go`; bounded file admission in `filesystem_guards.go`; diagnostic trace ownership in `model_trace.go` |
 | Embedding protocol and model verification | `embedding.go`; shared process lifecycle in `model.go` |
 | Content-addressed derived vectors | `embedding_store.go`; shared local-data validation in `cache_management.go` |
 | Pure folder-profile scoring | `folder_profile.go` |

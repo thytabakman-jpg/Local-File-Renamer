@@ -98,13 +98,6 @@ func (scope scanScope) description() string {
 	return strings.Join(parts, " · ")
 }
 
-func (s *session) availableTypes() []string {
-	if s.manifest.Inventory != nil {
-		return s.manifest.Inventory.FileTypes
-	}
-	return nil
-}
-
 func (a *application) start(root string, partial, folders, auto, repair, sortFiles bool) error {
 	return a.startFiltered(root, partial, folders, auto, repair, sortFiles, nil)
 }
@@ -292,10 +285,6 @@ func (a *application) resumeLocked(id string, partial, fallback bool) error {
 	ctx := a.begin("starting")
 	go a.run(ctx, s, partial)
 	return nil
-}
-
-func inventory(ctx context.Context, root string) ([]entry, error) {
-	return inventoryScope(ctx, root, defaultSettings().Scope)
 }
 
 func scopeMatch(path string, list []string, subtree bool) bool {

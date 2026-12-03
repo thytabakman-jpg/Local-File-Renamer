@@ -131,7 +131,7 @@ func (m *scanModel) timings(i *inspection, partial bool, index int) {
 	i.PromptMS, i.GenerationMS = m.capture.PromptMS, m.capture.GenerationMS
 	if len(m.capture.Attempts) != 0 {
 		path := modelTracePath(m.session.dir, index)
-		err := os.MkdirAll(filepath.Dir(path), 0700)
+		err := checkLocalDataDirectory(filepath.Dir(path), true)
 		if err == nil {
 			err = atomicJSON(path, m.capture)
 		}

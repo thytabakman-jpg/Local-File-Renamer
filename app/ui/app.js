@@ -268,6 +268,11 @@ function attachCacheManagement(section) {
     if (!job) { status.textContent = "Select a saved run first."; return; }
     if (window.confirm("Clear derived semantic vectors for this saved run? Extracted evidence and file operation history are retained.")) request({action:"clear-semantic-vectors",job});
   });
+  button("Clear selected run's model diagnostics", () => {
+    const job = latest.Job;
+    if (!job) { status.textContent = "Select a saved run first."; return; }
+    if (window.confirm("Permanently delete saved model prompts and responses for this run? Review results, timing summaries, journal and source files are retained.")) request({action:"clear-model-traces",job});
+  });
   section.addEventListener("toggle", () => { if (section.open) request(); });
   section.append(status,row,help,buttons);
 }

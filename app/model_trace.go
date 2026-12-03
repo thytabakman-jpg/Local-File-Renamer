@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"strconv"
+	"strings"
 	"path/filepath"
 )
 
@@ -64,4 +67,37 @@ func (a *application) modelTrace(job string, index int) ([]byte, error) {
 		return nil, errors.New("No model evidence was saved for this assessment")
 	}
 	return readBoundedLocalFile(modelTracePath(s.dir,index),64<<20)
+}
+
+// Diagnostic prompts and model responses are opt-in retained data, not journal
+// state. Explicit cleanup only touches canonical per-file trace records.
+func (s *session) clearModelTraces() error {
+    dir:=filepath.Join(s.dir,"model-evidence")
+    if err:=checkLocalDataDirectory(dir,false);err!=nil{
+        if errors.Is(err,os.ErrNotExist){return nil}
+        return err
+    }
+    root,err:=os.OpenRoot(dir)
+    if err!=nil{return err}
+    defer root.Close()
+    entries,err:=os.ReadDir(dir)
+    if err!=nil{return err}
+    var failures []error
+    for _,entry:=range entries{
+        name:=entry.Name()
+        index,err:=strconv.Atoi(strings.TrimSuffix(name,".json"))
+        if err!=nil||index<0||index>=s.fileCount||name!=strconv.Itoa(index)+".json"{continue}
+        info,err:=root.Lstat(name)
+        if err!=nil{failures=append(failures,err);continue}
+        if !info.Mode().IsRegular()||linked(info){continue}
+        if err=root.Remove(name);err!=nil{failures=append(failures,err)}
+    }
+    return errors.Join(failures...)
+}
+
+func (s *session) modelTraceAvailable(index int) bool {
+    path:=modelTracePath(s.dir,index)
+    if checkLocalDataDirectory(filepath.Dir(path),false)!=nil{return false}
+    info,err:=os.Lstat(path)
+    return err==nil&&info.Mode().IsRegular()&&!linked(info)&&info.Size()<=64<<20
 }

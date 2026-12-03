@@ -67,7 +67,6 @@ func modelFileAvailable(path string, r resource) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.Mode().IsRegular() && info.Size() == r.size
 }
-func modelReady(dir string) bool { return modelReadyFor(dir, "configured") }
 func modelReadyFor(dir, selection string) bool {
 	_, _, resources := modelProfileFor(selection)
 	for _, r := range resources {
@@ -99,9 +98,6 @@ func (a *application) download() error {
 	return nil
 }
 
-func fetchModels(ctx context.Context, dir string, progress func(int64)) error {
-	return fetchModelsFor(ctx, dir, "configured", progress)
-}
 func fetchModelsFor(ctx context.Context, dir, selection string, progress func(int64)) error {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -388,7 +384,6 @@ func fileAssessmentShape(name string, e evidence) json.RawMessage {
 
 const (
 	modelContextTokens = 4096
-	visionEdge         = 512
 	modelVisionLimit   = 1024
 	modelOversized     = "Request too large"
 	modelTimeout       = "Timed out"

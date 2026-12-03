@@ -84,3 +84,40 @@ func TestCacheHTTPControls(t *testing.T) {
 	if _, err = os.Stat(entry); !os.IsNotExist(err) { t.Fatal("cache entry not removed",err) }
 	if _, err = os.Stat(source); err != nil { t.Fatal("source removed",err) }
 }
+
+func TestClearModelDiagnosticsPreservesRunAndUnrelatedFiles(t *testing.T){
+    dir:=t.TempDir()
+    s:=&session{dir:dir,fileCount:1,plans:[]record{{Index:0}}}
+    traces:=filepath.Dir(modelTracePath(dir,0))
+    if err:=os.Mkdir(traces,0700);err!=nil{t.Fatal(err)}
+    trace:=modelTracePath(dir,0)
+    journal:=filepath.Join(dir,"journal.jsonl")
+    unrelated:=filepath.Join(traces,"notes.json")
+    outOfRange:=filepath.Join(traces,"5.json")
+    for _,path:=range []string{trace,journal,unrelated,outOfRange}{
+        if err:=os.WriteFile(path,[]byte("{}"),0600);err!=nil{t.Fatal(err)}
+    }
+    s.plans[0].Inspection.ModelTrace=true
+    if !s.modelTraceAvailable(0){t.Fatal("trace missing before clearing")}
+    a:=&application{home:t.TempDir(),s:s,v:view{Job:"run"}}
+    mux:=http.NewServeMux()
+    a.registerCacheRoutes(mux,func(w http.ResponseWriter,r *http.Request)bool{
+        if r.Header.Get("X-Test-Auth")=="yes"{return true}
+        http.Error(w,"Forbidden",403);return false
+    })
+    request:=func(job string,auth bool)int{
+        req:=httptest.NewRequest("POST","/api/cache",strings.NewReader(`{"action":"clear-model-traces","job":"`+job+`"}`))
+        req.Header.Set("Content-Type","application/json")
+        if auth{req.Header.Set("X-Test-Auth","yes")}
+        w:=httptest.NewRecorder();mux.ServeHTTP(w,req);return w.Code
+    }
+    if request("run",false)!=403||request("other",true)!=409{t.Fatal("unauthorized clear accepted")}
+    a.v.Busy=true
+    if request("run",true)!=409{t.Fatal("busy clear accepted")}
+    a.v.Busy=false
+    if request("run",true)!=200{t.Fatal("clear failed")}
+    if s.modelTraceAvailable(0)||!s.plans[0].Inspection.ModelTrace{t.Fatal("trace availability or history incorrect")}
+    if _,err:=os.Stat(trace);!os.IsNotExist(err){t.Fatal("trace retained",err)}
+    for _,path:=range []string{journal,unrelated,outOfRange}{if _,err:=os.Stat(path);err!=nil{t.Fatal("protected file missing",path,err)}}
+    if request("run",true)!=200{t.Fatal("repeat clear failed")}
+}

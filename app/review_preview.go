@@ -323,6 +323,7 @@ func (a *application) inspectionPageFiltered(offset int, unknown bool, filter st
 		}
 		if page.Total >= offset && len(page.Rows) < 100 {
 			row := inspectionRow{Path: a.s.currentPath(r.Path, r.Index), Note: r.Note, Unknown: r.Unknown, Inspection: r.Inspection, Index: r.Index, Revision: a.s.planVersions[r.Index], Kind: r.Kind, Reason: r.Reason, Decision: planOutcome(r)}
+			if row.Inspection.ModelTrace { row.Inspection.ModelTrace = a.s.modelTraceAvailable(r.Index) }
 			if filter == "flagged" || filter == "auto" || filter == "all" {
 				_, _, err := a.flaggedFile(a.v.Job, a.v.Revision, r.Index)
 				row.ReviewActions = err == nil

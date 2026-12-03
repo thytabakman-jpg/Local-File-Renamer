@@ -288,8 +288,6 @@ func archiveEvidence(path, ext string) evidence {
 	return evidence{Text: out.String()}
 }
 
-func imageEvidence(path string) ([]byte, string) { return imageEvidenceWith(path, visionEdge, 192) }
-
 func imageEvidenceWith(path string, edge, budget int) ([]byte, string) {
 	f, err := os.Open(path)
 	if err != nil {

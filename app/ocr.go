@@ -12,11 +12,6 @@ import (
 
 type transcribePage func(context.Context, []byte) (string, error)
 
-func scanOCR(ctx context.Context, path string, transcribe transcribePage) (string, string) {
-	returnText, note, _ := scanOCRWithError(ctx, path, transcribe, 2)
-	return returnText, note
-}
-
 func scanOCRWithError(ctx context.Context, path string, transcribe transcribePage, pages int) (string, string, error) {
 	for i := 0; i < pages; i++ {
 		jpeg, err := renderSamplePage(ctx, path, i)

@@ -97,8 +97,6 @@ func structuralRelationshipDetail(leftPath,rightPath,left,right string) string {
     return detail
 }
 
-func duplicateTextOverlap(left,right []string)float64{return compareTextUnits(left,right).containment()}
-
 func classifyCompleteTextRelationship(leftPath,rightPath,left,right string)duplicateComparison{
 	leftWords,rightWords:=strings.Fields(strings.ToLower(left)),strings.Fields(strings.ToLower(right))
 	r:=compareTextUnits(leftWords,rightWords)
