@@ -4,10 +4,10 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"localrenamer/internal/version"
 	"net/http"
 	"os"
 	"path/filepath"
-	"localrenamer/internal/version"
 )
 
 const bridgeURL = "http://127.0.0.1:39173/api/bridge"

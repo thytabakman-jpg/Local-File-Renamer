@@ -3,13 +3,13 @@ package main
 import (
 	"fmt"
 	"io"
+	"localrenamer/internal/mcplaunch"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
-	"localrenamer/internal/mcplaunch"
 )
 
 func main() {

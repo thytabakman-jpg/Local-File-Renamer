@@ -166,7 +166,7 @@ func (a *application) compareDuplicateFiles(ctx context.Context, job string, fir
 		}
 		return duplicateComparison{"Matching complete text", "The text matches, and the files use different formats.", "Needs your judgment"}, nil
 	}
-	return classifyCompleteTextRelationship(left.Path,right.Path,ltext,rtext),nil
+	return classifyCompleteTextRelationship(left.Path, right.Path, ltext, rtext), nil
 }
 
 // Complete comparison is limited to bounded, valid UTF-8 text files. Document

@@ -290,4 +290,3 @@ func (a *application) applyChosenNames(id string, names []chosenName) error {
 	a.syncSession(true)
 	return a.applySelectionLocked(id, a.v.Revision, indices, nil)
 }
-

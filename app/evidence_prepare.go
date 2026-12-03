@@ -33,7 +33,9 @@ func prepareEvidence(ctx context.Context, path, name, cacheName string, st stamp
 				}
 				return preparedEvidence{Evidence: c.Evidence, Stamp: st, Cached: c, Reused: true, Deepened: c.Deepened}
 			}
-			if legacy == cacheName { break }
+			if legacy == cacheName {
+				break
+			}
 		}
 	}
 	started := time.Now()

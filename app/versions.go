@@ -206,7 +206,6 @@ func readVersion(stem string) (string, bool) {
 	return p.version, p.version != ""
 }
 
-
 var meaningfulSuffix = regexp.MustCompile(`(?i)\s+(\((?:v(?:ersion)?|draft)[ _.-]*\d+(?:\.\d+)*\)|(?:v(?:ersion)?|draft)[ _.-]*\d+(?:\.\d+)*|\d[\d.]*|[A-Z]+[-_]\d+)$`)
 
 // Preserve an already identified explicit document version when a replacement
@@ -216,7 +215,9 @@ var explicitDocumentVersion = regexp.MustCompile(`(?i)(?:^|[ _(\[])(?:v(?:ersion
 
 func explicitTitleVersion(s string) string {
 	m := explicitDocumentVersion.FindStringSubmatch(strings.TrimSpace(s))
-	if len(m) == 2 { return m[1] }
+	if len(m) == 2 {
+		return m[1]
+	}
 	return ""
 }
 

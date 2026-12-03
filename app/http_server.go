@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"localrenamer/internal/mcplaunch"
 	"net/http"
 	"os"
 	"strconv"
 	"strings"
 	"time"
-	"localrenamer/internal/mcplaunch"
 )
 
 //go:embed ui/*

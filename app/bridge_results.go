@@ -262,4 +262,3 @@ func (a *application) bridgeResults(cmd bridgeCommand) (bridgeResultPage, error)
 	}
 	return page, nil
 }
-

@@ -271,4 +271,3 @@ func (a *application) undoJobRevision(id string, revision *uint64) error {
 	}
 	return a.undoLocked()
 }
-
