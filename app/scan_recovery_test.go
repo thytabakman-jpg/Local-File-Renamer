@@ -329,3 +329,26 @@ func TestMediaOnlyRunDoesNotStartModel(t *testing.T) {
 		t.Fatalf("media-only scan used the model: %+v", got)
 	}
 }
+
+func TestJournalRejectsInvalidProjectionAndMetadataPaths(t *testing.T) {
+    dir:=t.TempDir()
+    path:=filepath.Join(dir,"document.pdf")
+    s:=&session{dir:dir,manifest:manifest{Root:dir,Items:[]entry{{Path:path}}},plans:[]record{{Index:0,Path:path}}}
+    for _,r:=range []record{
+        {Type:"undo-result"},{Type:"metadata-result",Index:0},{Type:"metadata-undo-result",Index:0},
+        {Type:"advance",Index:1},{Type:"apply-selection",Selection:[]int{0,0}},
+    }{
+        if err:=s.validateRecord(r);err==nil{t.Fatalf("accepted invalid record: %+v",r)}
+    }
+    valid:=record{Type:"metadata-intent",Index:0,Path:path,Transaction:&metadataTransaction{
+        Backup:filepath.Join(dir,"original-0"),Stage:filepath.Join(dir,".local-file-renamer-123"),
+    }}
+    if err:=s.validateRecord(valid);err!=nil{t.Fatal(err)}
+    tx:=*valid.Transaction
+    tx.Backup=filepath.Join(dir,"unrelated")
+    valid.Transaction=&tx
+    if err:=s.validateRecord(valid);err==nil{t.Fatal("accepted unrelated backup")}
+    tx.Backup=filepath.Join(dir,"original-0")
+    tx.Stage=path
+    if err:=s.validateRecord(valid);err==nil{t.Fatal("accepted original as stage")}
+}

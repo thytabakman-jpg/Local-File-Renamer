@@ -140,12 +140,10 @@ func (s *session) stageMetadata(path, backup string, expected stamp, prepare fun
 }
 
 func (s *session) finishMetadata(r record) error {
+	if err := s.validateMetadataPaths(r); err != nil { return err }
 	t := r.Transaction
 	if err := safeParent(s.manifest.Root, r.Path); err != nil {
 		return err
-	}
-	if filepath.Dir(t.Stage) != filepath.Dir(r.Path) {
-		return errors.New("metadata staging file is outside the original folder")
 	}
 	undo := r.Type == "metadata-undo-intent"
 	current, err := fingerprint(r.Path)

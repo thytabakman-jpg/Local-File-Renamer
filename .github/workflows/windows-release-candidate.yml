@@ -18,6 +18,17 @@ jobs:
       version: ${{ steps.package.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      - name: Archive exact tracked source for qualification review
+        shell: bash
+        run: |
+          git archive --format=zip --output="$RUNNER_TEMP/renamer-source.zip" "$GITHUB_SHA"
+      - name: Upload exact source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalFileRenamer-source-${{ github.sha }}
+          path: ${{ runner.temp }}/renamer-source.zip
+          if-no-files-found: error
+          retention-days: 2
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod

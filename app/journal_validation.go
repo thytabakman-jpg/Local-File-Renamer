@@ -2,7 +2,9 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
+	"strings"
 )
 
 func (s *session) validateRecycleIntent(r record) error {
@@ -23,13 +25,11 @@ func (s *session) validateApplySelection(r record) error {
 	if len(s.selection) != 0 || len(r.Selection) == 0 {
 		return errors.New("invalid pending selection")
 	}
-	for _, i := range r.Selection {
-		if i < s.applyThrough || i >= len(s.plans) {
-			return errors.New("selection index does not match an assessed item")
-		}
-	}
 	selected := make(map[int]bool)
 	for _, i := range r.Selection {
+		if i < s.applyThrough || i >= len(s.plans) || selected[i] {
+			return errors.New("selection index is invalid or repeated")
+		}
 		selected[i] = true
 	}
 	for _, override := range r.MoveOverrides {
@@ -98,10 +98,44 @@ func (s *session) validateRecord(r record) error {
 		if r.Move == nil {
 			return errors.New("missing recorded move")
 		}
-	case "metadata-intent", "metadata-undo-intent":
-		if r.Transaction == nil {
-			return errors.New("missing recorded metadata operation")
+	case "advance":
+		if r.Index < 0 || r.Index >= len(s.manifest.Items) {
+			return errors.New("invalid advance index")
 		}
+	case "undo-result":
+		if s.undoCount >= len(s.moves) {
+			return errors.New("undo result exceeds recorded moves")
+		}
+	case "metadata-result":
+		if s.metadataIndex >= len(s.metadataPlans) || r.Index != s.metadataPlans[s.metadataIndex].Index {
+			return errors.New("metadata result does not match an approved item")
+		}
+		if r.Transaction != nil {
+			return s.validateMetadataPaths(r)
+		}
+	case "metadata-undo-result":
+		if s.metadataUndone >= len(s.repaired) || r.Index != s.repaired[len(s.repaired)-s.metadataUndone-1].Index {
+			return errors.New("metadata undo result does not match a repaired item")
+		}
+	case "metadata-intent", "metadata-undo-intent":
+		return s.validateMetadataPaths(r)
 	}
 	return nil
+}
+
+// Metadata replay must never trust an arbitrary backup or staging path from a
+// malformed journal. The original backup belongs to this run; the stage is a
+// private temporary file beside the affected document.
+func (s *session) validateMetadataPaths(r record) error {
+    t:=r.Transaction
+    if t==nil||r.Index<0||r.Index>=len(s.manifest.Items)||r.Path==""||
+        !filepath.IsAbs(r.Path)||!within(s.manifest.Root,r.Path)||filepath.Clean(r.Path)==s.manifest.Root{
+        return errors.New("invalid recorded metadata operation")
+    }
+    backup:=filepath.Join(s.dir,fmt.Sprintf("original-%d",r.Index))
+    if filepath.Clean(t.Backup)!=backup||filepath.Dir(t.Stage)!=filepath.Dir(r.Path)||
+        !strings.HasPrefix(filepath.Base(t.Stage),".local-file-renamer-")||samePath(t.Stage,r.Path){
+        return errors.New("metadata backup or staging path does not belong to this operation")
+    }
+    return nil
 }
