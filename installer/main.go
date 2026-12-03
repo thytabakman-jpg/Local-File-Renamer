@@ -95,9 +95,11 @@ func install() (string, error, error) {
 		return "", nil, errors.New("Windows local app data folder was not found")
 	}
 	programs := filepath.Join(local, "Programs")
-	app, err := installFiles(programs, unpack)
-	if err != nil {
-		return "", nil, err
+	app, err := reusableInstallation(programs,payload)
+	if err != nil { return "",nil,err }
+	if app==""{
+		app,err=installFiles(programs,unpack)
+		if err!=nil{return "",nil,err}
 	}
 	warn := ensureCRT(filepath.Dir(app))
 	if err := mcplaunch.Install(programs, app, filepath.Join(filepath.Dir(app), mcplaunch.Executable)); err != nil {

@@ -157,3 +157,31 @@ func TestCorruptEngineDLLRejected(t *testing.T) {
 	}
 	if _, err := installFiles(parent, unpack); err == nil { t.Fatal("accepted corrupt DLL") }
 }
+
+func TestReuseOnlyCompleteIdenticalInstallation(t *testing.T){
+    parent:=t.TempDir()
+    app,err:=installFiles(parent,writeTestInstallation)
+    if err!=nil{t.Fatal(err)}
+    dir:=filepath.Dir(app)
+    var b bytes.Buffer
+    z:=zip.NewWriter(&b)
+    err=filepath.WalkDir(dir,func(path string,entry os.DirEntry,err error)error{
+        if err!=nil{return err};if entry.IsDir(){return nil}
+        rel,err:=filepath.Rel(dir,path);if err!=nil{return err}
+        w,err:=z.Create(filepath.ToSlash(rel));if err!=nil{return err}
+        raw,err:=os.ReadFile(path);if err!=nil{return err}
+        _,err=w.Write(raw);return err
+    })
+    if err!=nil{t.Fatal(err)}
+    if err=z.Close();err!=nil{t.Fatal(err)}
+    if got,err:=reusableInstallation(parent,b.Bytes());err!=nil||got!=app{t.Fatal(got,err)}
+    extra:=filepath.Join(dir,"user-notes.txt")
+    if err=os.WriteFile(extra,[]byte("keep"),0600);err!=nil{t.Fatal(err)}
+    if got,err:=reusableInstallation(parent,b.Bytes());err!=nil||got!=""{t.Fatal("unknown file ignored",got,err)}
+    if _,err=os.Stat(extra);err!=nil{t.Fatal("unknown file deleted",err)}
+    if err=os.Remove(extra);err!=nil{t.Fatal(err)}
+    raw,err:=os.ReadFile(app);if err!=nil{t.Fatal(err)}
+    raw[len(raw)-1]^=1
+    if err=os.WriteFile(app,raw,0600);err!=nil{t.Fatal(err)}
+    if got,err:=reusableInstallation(parent,b.Bytes());err!=nil||got!=""{t.Fatal("modified executable reused",got,err)}
+}
