@@ -15,19 +15,25 @@ func (a *application) executeChat(ctx context.Context, plan chatPlan, folder str
 	response := chatReply{}
 	switch plan.Action {
 	case "semantic_sort":
-		if err := a.startSemanticSort(v.Job,v.Revision); err != nil { return response, err }
-		return chatReply{Message:"Semantic refinement started. Review new move suggestions after it completes; no files will be moved automatically."},nil
+		if err := a.startSemanticSort(v.Job, v.Revision); err != nil {
+			return response, err
+		}
+		return chatReply{Message: "Semantic refinement started. Review new move suggestions after it completes; no files will be moved automatically."}, nil
 	case "download_embedding":
 		return a.downloadEmbedding(ctx)
 	case "compare_semantic_folders":
 		index, err := strconv.Atoi(plan.Query)
-		if err != nil || index < 0 { return response, errors.New("Use: compare semantic folders for file N, where N is the saved run's file index") }
+		if err != nil || index < 0 {
+			return response, errors.New("Use: compare semantic folders for file N, where N is the saved run's file index")
+		}
 		return a.compareSemanticFolders(ctx, v.Job, index)
 	case "check_file_references":
-        index,err:=strconv.Atoi(plan.Query)
-        if err!=nil||index<0{return response,errors.New("Use: check references to file N, where N is the saved run's file index")}
-        return a.checkFileReferences(ctx,v.Job,index)
-    case "search_run_evidence":
+		index, err := strconv.Atoi(plan.Query)
+		if err != nil || index < 0 {
+			return response, errors.New("Use: check references to file N, where N is the saved run's file index")
+		}
+		return a.checkFileReferences(ctx, v.Job, index)
+	case "search_run_evidence":
 		return a.searchRunEvidence(ctx, v.Job, plan.Query)
 	case "search":
 		if err := a.requireOnline(); err != nil {

@@ -61,7 +61,9 @@ func testPE(dll bool) []byte {
 	binary.LittleEndian.PutUint16(b[70:], 1)
 	binary.LittleEndian.PutUint16(b[84:], 240)
 	flags := uint16(2)
-	if dll { flags |= 0x2000 }
+	if dll {
+		flags |= 0x2000
+	}
 	binary.LittleEndian.PutUint16(b[86:], flags)
 	binary.LittleEndian.PutUint16(b[88:], 0x20b)
 	binary.LittleEndian.PutUint32(b[104:], 0x1000)
@@ -122,12 +124,18 @@ func TestArchiveExtraction(t *testing.T) {
 }
 
 func writeTestInstallation(dir string) error {
-	if err := os.MkdirAll(filepath.Join(dir, "engine"), 0700); err != nil { return err }
+	if err := os.MkdirAll(filepath.Join(dir, "engine"), 0700); err != nil {
+		return err
+	}
 	for _, name := range []string{appExe, "LocalFileRenamer-MCP.exe", "engine/llama-server.exe"} {
-		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), testPE(false), 0600); err != nil { return err }
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), testPE(false), 0600); err != nil {
+			return err
+		}
 	}
 	for _, name := range requiredEngineDLLs {
-		if err := os.WriteFile(filepath.Join(dir, "engine", name), testPE(true), 0600); err != nil { return err }
+		if err := os.WriteFile(filepath.Join(dir, "engine", name), testPE(true), 0600); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -137,14 +145,24 @@ func TestIncompletePayloadPreservesPreviousInstall(t *testing.T) {
 		t.Run(missing, func(t *testing.T) {
 			parent := t.TempDir()
 			prior, err := installFiles(parent, writeTestInstallation)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			unpack := func(dir string) error {
-				if err := writeTestInstallation(dir); err != nil { return err }
+				if err := writeTestInstallation(dir); err != nil {
+					return err
+				}
 				return os.Remove(filepath.Join(dir, filepath.FromSlash(missing)))
 			}
-			if _, err := installFiles(parent, unpack); err == nil { t.Fatal("accepted incomplete package") }
-			if err := validateInstallation(filepath.Dir(prior)); err != nil { t.Fatal(err) }
-			if entries, err := os.ReadDir(parent); err != nil || len(entries) != 1 { t.Fatalf("entries: %v (%v)", entries, err) }
+			if _, err := installFiles(parent, unpack); err == nil {
+				t.Fatal("accepted incomplete package")
+			}
+			if err := validateInstallation(filepath.Dir(prior)); err != nil {
+				t.Fatal(err)
+			}
+			if entries, err := os.ReadDir(parent); err != nil || len(entries) != 1 {
+				t.Fatalf("entries: %v (%v)", entries, err)
+			}
 		})
 	}
 }
@@ -152,36 +170,78 @@ func TestIncompletePayloadPreservesPreviousInstall(t *testing.T) {
 func TestCorruptEngineDLLRejected(t *testing.T) {
 	parent := t.TempDir()
 	unpack := func(dir string) error {
-		if err := writeTestInstallation(dir); err != nil { return err }
+		if err := writeTestInstallation(dir); err != nil {
+			return err
+		}
 		return os.WriteFile(filepath.Join(dir, "engine", "llama.dll"), []byte("corrupt"), 0600)
 	}
-	if _, err := installFiles(parent, unpack); err == nil { t.Fatal("accepted corrupt DLL") }
+	if _, err := installFiles(parent, unpack); err == nil {
+		t.Fatal("accepted corrupt DLL")
+	}
 }
 
-func TestReuseOnlyCompleteIdenticalInstallation(t *testing.T){
-    parent:=t.TempDir()
-    app,err:=installFiles(parent,writeTestInstallation)
-    if err!=nil{t.Fatal(err)}
-    dir:=filepath.Dir(app)
-    var b bytes.Buffer
-    z:=zip.NewWriter(&b)
-    err=filepath.WalkDir(dir,func(path string,entry os.DirEntry,err error)error{
-        if err!=nil{return err};if entry.IsDir(){return nil}
-        rel,err:=filepath.Rel(dir,path);if err!=nil{return err}
-        w,err:=z.Create(filepath.ToSlash(rel));if err!=nil{return err}
-        raw,err:=os.ReadFile(path);if err!=nil{return err}
-        _,err=w.Write(raw);return err
-    })
-    if err!=nil{t.Fatal(err)}
-    if err=z.Close();err!=nil{t.Fatal(err)}
-    if got,err:=reusableInstallation(parent,b.Bytes());err!=nil||got!=app{t.Fatal(got,err)}
-    extra:=filepath.Join(dir,"user-notes.txt")
-    if err=os.WriteFile(extra,[]byte("keep"),0600);err!=nil{t.Fatal(err)}
-    if got,err:=reusableInstallation(parent,b.Bytes());err!=nil||got!=""{t.Fatal("unknown file ignored",got,err)}
-    if _,err=os.Stat(extra);err!=nil{t.Fatal("unknown file deleted",err)}
-    if err=os.Remove(extra);err!=nil{t.Fatal(err)}
-    raw,err:=os.ReadFile(app);if err!=nil{t.Fatal(err)}
-    raw[len(raw)-1]^=1
-    if err=os.WriteFile(app,raw,0600);err!=nil{t.Fatal(err)}
-    if got,err:=reusableInstallation(parent,b.Bytes());err!=nil||got!=""{t.Fatal("modified executable reused",got,err)}
+func TestReuseOnlyCompleteIdenticalInstallation(t *testing.T) {
+	parent := t.TempDir()
+	app, err := installFiles(parent, writeTestInstallation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Dir(app)
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	err = filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		w, err := z.Create(filepath.ToSlash(rel))
+		if err != nil {
+			return err
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		_, err = w.Write(raw)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := reusableInstallation(parent, b.Bytes()); err != nil || got != app {
+		t.Fatal(got, err)
+	}
+	extra := filepath.Join(dir, "user-notes.txt")
+	if err = os.WriteFile(extra, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := reusableInstallation(parent, b.Bytes()); err != nil || got != "" {
+		t.Fatal("unknown file ignored", got, err)
+	}
+	if _, err = os.Stat(extra); err != nil {
+		t.Fatal("unknown file deleted", err)
+	}
+	if err = os.Remove(extra); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw[len(raw)-1] ^= 1
+	if err = os.WriteFile(app, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := reusableInstallation(parent, b.Bytes()); err != nil || got != "" {
+		t.Fatal("modified executable reused", got, err)
+	}
 }

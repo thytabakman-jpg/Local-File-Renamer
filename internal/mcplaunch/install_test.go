@@ -86,26 +86,48 @@ func TestInvalidUpgradePreservesActiveTarget(t *testing.T) {
 	dir := filepath.Join(programs, Directory)
 	makeInstall := func(name string, valid bool) (string, string) {
 		folder := filepath.Join(programs, "Local File Renamer "+name)
-		if err := os.Mkdir(folder, 0700); err != nil { t.Fatal(err) }
+		if err := os.Mkdir(folder, 0700); err != nil {
+			t.Fatal(err)
+		}
 		app, launcher := filepath.Join(folder, Application), filepath.Join(folder, Executable)
-		if err := os.WriteFile(app, testExecutable(name), 0600); err != nil { t.Fatal(err) }
+		if err := os.WriteFile(app, testExecutable(name), 0600); err != nil {
+			t.Fatal(err)
+		}
 		data := testExecutable(name)
-		if !valid { data = []byte("corrupt") }
-		if err := os.WriteFile(launcher, data, 0600); err != nil { t.Fatal(err) }
+		if !valid {
+			data = []byte("corrupt")
+		}
+		if err := os.WriteFile(launcher, data, 0600); err != nil {
+			t.Fatal(err)
+		}
 		return app, launcher
 	}
 	old, launcher := makeInstall("old", true)
-	if err := Install(programs, old, launcher); err != nil { t.Fatal(err) }
+	if err := Install(programs, old, launcher); err != nil {
+		t.Fatal(err)
+	}
 	next, invalid := makeInstall("new", false)
-	if err := Install(programs, next, invalid); err == nil { t.Fatal("accepted corrupt launcher") }
-	if current, err := Current(dir); err != nil || current != old { t.Fatalf("active target: %q (%v)", current, err) }
-	if err := os.WriteFile(next, []byte("corrupt"), 0600); err != nil { t.Fatal(err) }
-	if err := Install(programs, next, launcher); err == nil { t.Fatal("accepted corrupt target") }
-	if current, err := Current(dir); err != nil || current != old { t.Fatalf("active target: %q (%v)", current, err) }
+	if err := Install(programs, next, invalid); err == nil {
+		t.Fatal("accepted corrupt launcher")
+	}
+	if current, err := Current(dir); err != nil || current != old {
+		t.Fatalf("active target: %q (%v)", current, err)
+	}
+	if err := os.WriteFile(next, []byte("corrupt"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Install(programs, next, launcher); err == nil {
+		t.Fatal("accepted corrupt target")
+	}
+	if current, err := Current(dir); err != nil || current != old {
+		t.Fatalf("active target: %q (%v)", current, err)
+	}
 }
 
 func TestInstallationIdentity(t *testing.T) {
 	a := filepath.Join(t.TempDir(), "Local File Renamer 4.0-a", Application)
 	b := filepath.Join(filepath.Dir(filepath.Dir(a)), "Local File Renamer 4.0-b", Application)
-	if InstallationID(a) == InstallationID(b) || InstallationID(a) == "" || InstallationID("") != "" { t.Fatal("installation identities not distinct") }
+	if InstallationID(a) == InstallationID(b) || InstallationID(a) == "" || InstallationID("") != "" {
+		t.Fatal("installation identities not distinct")
+	}
 }
