@@ -6,7 +6,7 @@ let inlineEdit;
 let reviewRows = [];
 let reviewTotal = 0;
 let reviewIndex = -1;
-let reviewRequest = 0;
+const reviewReads = createLatestRead();
 let reviewCacheKey = "";
 let detailKey = "";
 let previewPage = 0;
@@ -22,6 +22,9 @@ const queuedNames = new Map();
 function selectView(view) {
   currentView = view;
   if (view !== "review") {
+    reviewReads.cancel();
+    reviewCacheKey = "";
+    cancelOperationReads();
     resetRecommendations("");
     closeInlineName();
   }
@@ -52,7 +55,8 @@ function updateReview(state) {
     show("filename-review", true);
     el("review-context").textContent = "Finding files in " + state.StartingRoot;
     reviewCacheKey = "";
-    ++reviewRequest;
+    reviewReads.cancel();
+    cancelOperationReads();
     reviewRows = [];
     reviewTotal = 0;
     drawReview();
@@ -63,16 +67,19 @@ function updateReview(state) {
   show("operation-review", specialised);
   show("filename-review", !specialised);
   if (specialised) {
+    reviewReads.cancel();
+    reviewCacheKey = "";
     updateOperationReview(state);
     return;
   }
+  cancelOperationReads();
   const phase = phases[state.Phase] || state.Phase;
   el("review-context").textContent = state.Job ?
     [leaf(state.Root), phase, state.Partial ? "Local AI off" : "Local AI on", state.PreviewOnly ? "Preview only" : state.ExecutionMode === "automatic" ? "Automatic" : "Review before applying"].join(" · ") : "Start a scan to review files.";
   const revisionKey = [state.Job, state.Revision, state.Phase, state.Done, state.Proposed, state.Drafts, reviewFilter, pageOffset].join(":");
   if (revisionKey !== reviewCacheKey) {
     reviewCacheKey = revisionKey;
-    ++reviewRequest;
+    reviewReads.cancel();
     const active = canReview(state) || state.Busy && ["files","folders","starting"].includes(state.Phase);
     if (!state.Job || reviewFilter === "proposed" && (!active || !state.Proposed && !state.Drafts)) {
       reviewRows = [];
@@ -86,14 +93,14 @@ function updateReview(state) {
 }
 
 async function fetchReviewRows(state, active) {
-  const serial = ++reviewRequest;
+  const request = reviewReads.begin();
   const proposed = reviewFilter === "proposed";
   const query = new URLSearchParams({job:state.Job, offset:pageOffset, filter:reviewFilter});
   try {
-    const response = await fetch((proposed ? "/api/preview?" : "/api/inspection?") + query, {cache:"no-store", signal:AbortSignal.timeout(5000)});
+    const response = await fetch((proposed ? "/api/preview?" : "/api/inspection?") + query, {cache:"no-store", signal:request.signal});
     if (!response.ok) throw new Error((await response.text()).trim());
     const page = await response.json();
-    if (!proposed && page.Job !== state.Job || serial !== reviewRequest || currentView !== "review" || state.Job !== latest.Job || state.Revision !== latest.Revision) return;
+    if (!proposed && page.Job !== state.Job || !request.current() || currentView !== "review" || state.Job !== latest.Job || state.Revision !== latest.Revision) return;
     reviewRows = proposed ? (page || []) : page.Rows.map(row => ({
       AutomaticFrom:row.AutomaticFrom, AutomaticTo:row.AutomaticTo, AutomaticReason:row.AutomaticReason, AutomaticUndone:row.AutomaticUndone,
       Index:row.Index, Revision:row.Revision, From:row.Path, To:row.Proposed, Decision:row.Decision, Reason:row.Reason, Note:row.Note, Inspection:row.Inspection,
@@ -102,7 +109,7 @@ async function fetchReviewRows(state, active) {
     reviewTotal = proposed ? state.Proposed + (active && state.Busy ? state.Drafts || 0 : 0) : page.Total;
     drawReview();
   } catch (err) {
-    if (serial === reviewRequest && currentView === "review") {
+    if (request.current() && currentView === "review") {
       reviewRows = [];
       reviewTotal = 0;
       drawReview();

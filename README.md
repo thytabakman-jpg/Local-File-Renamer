@@ -1,6 +1,6 @@
-# Local File Renamer 4.8
+# Local File Renamer 4.9
 
-The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.8 consolidates evidence-cache admission and shared semantic processing, and preserves sampled media evidence for saved-run search. The latest qualified Windows x64 installer is available from the release link below.
+The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.9 serializes browser state polling, coalesces refreshes after actions, and cancels superseded review, inspection and comparison reads. The latest qualified Windows x64 installer is available from the release link below.
 
 **Download:** [Latest Windows Setup (.exe)](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest/download/LocalFileRenamer-Setup.exe). The [latest release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) is the sole authoritative distribution location.
 

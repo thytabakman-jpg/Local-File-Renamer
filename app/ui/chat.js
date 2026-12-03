@@ -160,6 +160,7 @@ chatEl("chat-test-prompt").onclick = () => {
 
 async function testRequest(path, body) {
   const options = {cache:"no-store"};
+  if (path === "/api/tests") options.signal = AbortSignal.timeout(5000);
   if (body !== undefined) {
     Object.assign(options, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
   }
@@ -231,8 +232,14 @@ function testPlanEditor(plan, savedJob = "") {
 }
 
 let testHistoryTimer, testHistoryKey = "";
+const refreshHistoryRead = createRefreshQueue(readTestHistory, () => currentView !== "history" || closed || closing);
 async function refreshTestHistory() {
   clearTimeout(testHistoryTimer);
+  await refreshHistoryRead();
+  clearTimeout(testHistoryTimer);
+  if (currentView === "history" && !closed && !closing) testHistoryTimer = setTimeout(refreshTestHistory, 2000);
+}
+async function readTestHistory() {
   if (currentView !== "history" || closed || closing) return;
   const list = chatEl("test-run-list"), status = chatEl("test-history-status");
   try {
@@ -279,8 +286,6 @@ async function refreshTestHistory() {
       return article;
     }));
   } catch (error) {
-    status.textContent = error.message;
-  } finally {
-    if (currentView === "history") testHistoryTimer = setTimeout(refreshTestHistory, 2000);
+    if (currentView === "history" && !closed && !closing) status.textContent = error.message;
   }
 }

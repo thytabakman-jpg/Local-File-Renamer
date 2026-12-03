@@ -1,6 +1,14 @@
 "use strict";
 
 let operationKey = "";
+const operationReads = createLatestRead();
+const keptLocationReads = createLatestRead();
+
+function cancelOperationReads() {
+  operationKey = "";
+  operationReads.cancel();
+  keptLocationReads.cancel();
+}
 let operationJob = "";
 let moveFolders = [];
 let selectedFolder = "";
@@ -30,7 +38,7 @@ async function updateOperationReview(state) {
   show("operation-pause", state.Busy && !state.Pausing && ["indexing", "starting", "files", "folders", "applying", "semantic-sort"].includes(state.Phase));
   show("operation-undo", moving && !state.Busy && state.UndoLeft > 0);
   if (state.Busy) {
-    operationKey = "";
+    cancelOperationReads();
     show("retry-operation-results", false);
     show("move-results", false);
     show("duplicate-results", false);
@@ -40,6 +48,8 @@ async function updateOperationReview(state) {
   const key = [state.Job, state.Revision, state.Phase].join(":");
   if (operationKey === key) return;
   operationKey = key;
+  const request = operationReads.begin();
+  keptLocationReads.cancel();
   show("retry-operation-results", false);
   show("move-results", false);
   show("duplicate-results", false);
@@ -52,11 +62,11 @@ async function updateOperationReview(state) {
   }
   try {
     const response = await fetch("/api/scan-results?" + new URLSearchParams({ job: state.Job }), {
-      cache: "no-store", signal: AbortSignal.timeout(5000)
+      cache: "no-store", signal: request.signal
     });
     if (!response.ok) throw new Error((await response.text()).trim());
     const data = await response.json();
-    if (operationKey !== key || latest.Job !== state.Job) return;
+    if (!request.current() || operationKey !== key || latest.Job !== state.Job || latest.Revision !== state.Revision || currentView !== "review") return;
     const summary = state.ApprovedWaiting ? state.ApprovedWaiting + " approved · waiting to apply. " : state.Phase === "paused" ? "Partial results from a paused scan. " : "";
     if (moving) {
       moveFolders = data.Folders || [];
@@ -83,7 +93,7 @@ async function updateOperationReview(state) {
     show("duplicate-results", !moving);
     if (!moving) selectDuplicateView(duplicateView);
   } catch (error) {
-    if (operationKey !== key) return;
+    if (!request.current() || operationKey !== key || currentView !== "review") return;
     show("move-results", false);
     show("duplicate-results", false);
     el("operation-status").textContent = "Could not load scan results. " + error.message;
@@ -92,16 +102,18 @@ async function updateOperationReview(state) {
 }
 
 el("kept-locations").ontoggle = () => {
-  if (el("kept-locations").open && latest.Operation === "move" && !latest.Busy) loadKeptLocations(latest, 0);
+  if (el("kept-locations").open && latest.Operation === "move" && !latest.Busy && currentView === "review") loadKeptLocations(latest, 0);
+  else keptLocationReads.cancel();
 };
 
 async function loadKeptLocations(state, offset) {
+  const request = keptLocationReads.begin();
   const query = new URLSearchParams({job: state.Job, revision: state.Revision, offset});
   try {
-    const response = await fetch("/api/kept-locations?" + query, {cache: "no-store"});
+    const response = await fetch("/api/kept-locations?" + query, {cache: "no-store", signal: request.signal});
     if (!response.ok) throw new Error((await response.text()).trim());
     const page = await response.json();
-    if (latest.Job !== state.Job || latest.Revision !== state.Revision) return;
+    if (!request.current() || latest.Job !== state.Job || latest.Revision !== state.Revision || currentView !== "review") return;
     el("kept-location-rows").replaceChildren(...page.Rows.map(row => {
       const item = document.createElement("li");
       item.textContent = leaf(row.Path) + " · " + parentFolder(row.Path) + " · " + row.Reason;
@@ -112,7 +124,7 @@ async function loadKeptLocations(state, offset) {
     show("kept-location-next", Boolean(page.NextOffset));
     next.onclick = () => loadKeptLocations(state, page.NextOffset);
   } catch (error) {
-    if (latest.Job === state.Job && latest.Revision === state.Revision) el("kept-location-status").textContent = error.message;
+    if (request.current() && latest.Job === state.Job && latest.Revision === state.Revision && currentView === "review") el("kept-location-status").textContent = error.message;
   }
 }
 

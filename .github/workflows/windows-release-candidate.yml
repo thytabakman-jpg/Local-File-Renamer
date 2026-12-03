@@ -235,6 +235,7 @@ jobs:
           assert results['baseline'] and not missing
           PY
           for f in app/ui/*.js; do node --check "$f"; done
+          node --test app/ui_tests/requests.test.cjs
 
   publish:
     name: Publish verified installer and retire redundant releases

@@ -19,12 +19,12 @@ let folderEdited = false;
 let actionMessage = "";
 let pendingAction = false;
 let pageOffset = 0;
-let refreshSerial = 0;
-let renderedSerial = 0;
+
 const selectedItems = new Map();
 let inspectionOffset = 0;
 let inspectionKey = "";
-let inspectionSerial = 0;
+const inspectionReads = createLatestRead();
+const comparisonReads = createLatestRead();
 let profiles;
 let scanProfile;
 let pendingScan;
@@ -44,15 +44,13 @@ function notice(message) {
   show("message", Boolean(message));
 }
 
-async function loadInspection(key, offset, unknown) {
-  const serial = ++inspectionSerial;
+async function loadInspection(key, job, offset, unknown, request) {
   try {
     const query = `offset=${offset}&unknown=${unknown ? 1 : 0}`;
-    const response = await fetch(`/api/inspection?${query}`, {cache:"no-store", signal:AbortSignal.timeout(5000)});
-    loadReceipt(key);
+    const response = await fetch(`/api/inspection?${query}`, {cache:"no-store", signal:request.signal});
     if (!response.ok) throw new Error((await response.text()).trim());
     const page = await response.json();
-    if (closed || inspectionKey !== key || serial !== inspectionSerial) return;
+    if (closed || inspectionKey !== key || !request.current() || page.Job !== job) return;
     el("inspection-summary").textContent = page.Total
       ? `${offset + 1}–${offset + page.Rows.length} of ${page.Total.toLocaleString()} files`
       : (unknown ? "No files with unknown publication fields." : "No files recorded for this scan.");
@@ -128,17 +126,17 @@ async function loadInspection(key, offset, unknown) {
       return tr;
     }));
   } catch (error) {
-    if (!closed && inspectionKey === key && serial === inspectionSerial)
+    if (!closed && inspectionKey === key && request.current())
       el("inspection-summary").textContent = "Could not load file inspection. " + error.message;
   }
 }
 
-async function loadReceipt(key) {
+async function loadReceipt(key, job, request) {
   try {
-    const response = await fetch("/api/report?" + new URLSearchParams({job:latest.Job}), {cache:"no-store",signal:AbortSignal.timeout(5000)});
+    const response = await fetch("/api/report?" + new URLSearchParams({job}), {cache:"no-store",signal:request.signal});
     if (!response.ok) return;
     const report = await response.json();
-    if (inspectionKey !== key || closed) return;
+    if (inspectionKey !== key || closed || !request.current()) return;
     const receipt = report.Receipt;
     const lines = ["Assessments","Renames","Metadata","Undo"].map(label => {
       const counts=receipt[label];
@@ -154,13 +152,14 @@ async function loadReceipt(key) {
 }
 
 async function compareScans(offset) {
+  const request = comparisonReads.begin(10000);
   const first=el("compare-first").value, second=el("compare-second").value;
   try {
     const query=new URLSearchParams({first,second,offset});
-    const response=await fetch("/api/compare?" + query,{cache:"no-store",signal:AbortSignal.timeout(10000)});
+    const response=await fetch("/api/compare?" + query,{cache:"no-store",signal:request.signal});
     if (!response.ok) throw new Error((await response.text()).trim());
     const result=await response.json();
-    if (first!==el("compare-first").value || second!==el("compare-second").value) return;
+    if (!request.current() || first!==el("compare-first").value || second!==el("compare-second").value) return;
     const ai = Object.entries(result.SecondAI).map(([label,count])=>`${label} (${count})`);
     el("comparison-result").textContent=`${result.Files} identical starting files. ${result.Changed} assessments differed. Active time ${duration(result.FirstMS)} and ${duration(result.SecondMS)}.` +
       (ai.length ? " Second run AI contribution: " + ai.join(", ") + "." : "");
@@ -177,6 +176,7 @@ async function compareScans(offset) {
     show("comparison-scroll",result.Rows.length>0);
     show("compare-more",compareOffset>0);
   } catch (err) {
+    if (!request.current() || first!==el("compare-first").value || second!==el("compare-second").value) return;
     el("comparison-result").textContent=err.message;
     show("comparison-scroll",false);
     show("compare-more",false);
@@ -378,12 +378,12 @@ function fileTiming(checked, rename) {
     .filter(([ms]) => ms > 0).map(([ms, label]) => label + " " + duration(ms)).join("\n") || "No timing recorded";
 }
 
-async function loadDiagnostics(key, job) {
+async function loadDiagnostics(key, job, request) {
   try {
-    const response = await fetch("/api/diagnostics?" + new URLSearchParams({job}), {cache:"no-store", signal:AbortSignal.timeout(5000)});
+    const response = await fetch("/api/diagnostics?" + new URLSearchParams({job}), {cache:"no-store", signal:request.signal});
     if (!response.ok) throw new Error((await response.text()).trim());
     const d = await response.json();
-    if (inspectionKey !== key || closed) return;
+    if (inspectionKey !== key || closed || !request.current()) return;
     const totals = fileTiming(d, d.RenameMS).replaceAll("\n", " · ");
     el("diagnostic-summary").textContent = d.LastError ? totals + " · " + d.LastError : totals;
     el("slowest-files").replaceChildren(...d.Slowest.map(row => {
@@ -395,7 +395,7 @@ async function loadDiagnostics(key, job) {
     }));
     show("slowest-files", d.Slowest.length > 0);
   } catch (err) {
-    if (inspectionKey === key && !closed) el("diagnostic-summary").textContent = err.message;
+    if (inspectionKey === key && !closed && request.current()) el("diagnostic-summary").textContent = err.message;
   }
 }
 
@@ -605,12 +605,15 @@ function render(s) {
     ? `${s.Job}:${s.Phase}:${s.Revision}:${s.Done}:${s.Renamed}:${s.Flagged}:${inspectionOffset}:${unknown}` : "";
   if (newInspectionKey !== inspectionKey) {
     inspectionKey = newInspectionKey;
+    inspectionReads.cancel();
     if (inspectionKey) {
+      const request = inspectionReads.begin();
       el("inspection-summary").textContent = "Loading…";
       show("inspection-scroll", false);
       show("inspection-pages", false);
-      loadInspection(inspectionKey, inspectionOffset, unknown);
-      loadDiagnostics(inspectionKey, s.Job);
+      loadInspection(inspectionKey, s.Job, inspectionOffset, unknown, request);
+      loadReceipt(inspectionKey, s.Job, request);
+      loadDiagnostics(inspectionKey, s.Job, request);
     }
   }
   const newHistoryKey = JSON.stringify(s.Jobs);
@@ -632,17 +635,15 @@ function render(s) {
   if (typeof renderConsole === "function") renderConsole(s);
 }
 
-async function refresh() {
+async function readState() {
   if (closed) return;
-  const serial = ++refreshSerial;
   try {
     const r = await fetch("/api/state", {cache:"no-store", signal:AbortSignal.timeout(5000)});
     if (!r.ok) throw new Error((await r.text()).trim());
     const state = await r.json();
-    if (!closed && serial > renderedSerial) {renderedSerial=serial;render(state);}
+    if (!closed) render(state);
   } catch (error) {
-    if (!closed && serial > renderedSerial) {
-      renderedSerial=serial;
+    if (!closed) {
       if (closing) {
         closed = true;
         const message = document.createElement("p");
@@ -806,6 +807,10 @@ el("preview-only").onchange = () => { if (latest.Phase) render(latest); };
 el("partial").onchange = () => { if (latest.Phase) render(latest); };
 el("scan-operation").onchange = () => { if (latest.Phase) render(latest); };
 
-refresh();
+const refresh = createRefreshQueue(readState, () => closed);
+async function pollState() {
+  await refresh();
+  if (!closed) setTimeout(pollState, 850);
+}
+pollState();
 loadSettings("",true);
-setInterval(refresh,850);
