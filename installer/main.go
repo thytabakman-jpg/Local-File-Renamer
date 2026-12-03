@@ -73,9 +73,13 @@ func verifyPackage(parent string) error {
 	}
 	// Verify that a second Setup invocation can identify this exact packaged
 	// installation without creating another program directory.
-	reused,err:=reusableInstallation(parent,payload)
-	if err!=nil{return err}
-	if reused!=app{return errors.New("the exact packaged installation could not be reused")}
+	reused, err := reusableInstallation(parent, payload)
+	if err != nil {
+		return err
+	}
+	if reused != app {
+		return errors.New("the exact packaged installation could not be reused")
+	}
 	if err := mcplaunch.Install(parent, app, filepath.Join(filepath.Dir(app), mcplaunch.Executable)); err != nil {
 		return err
 	}
@@ -100,11 +104,15 @@ func install() (string, error, error) {
 		return "", nil, errors.New("Windows local app data folder was not found")
 	}
 	programs := filepath.Join(local, "Programs")
-	app, err := reusableInstallation(programs,payload)
-	if err != nil { return "",nil,err }
-	if app==""{
-		app,err=installFiles(programs,unpack)
-		if err!=nil{return "",nil,err}
+	app, err := reusableInstallation(programs, payload)
+	if err != nil {
+		return "", nil, err
+	}
+	if app == "" {
+		app, err = installFiles(programs, unpack)
+		if err != nil {
+			return "", nil, err
+		}
 	}
 	warn := ensureCRT(filepath.Dir(app))
 	if err := mcplaunch.Install(programs, app, filepath.Join(filepath.Dir(app), mcplaunch.Executable)); err != nil {

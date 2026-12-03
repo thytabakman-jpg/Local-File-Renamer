@@ -127,15 +127,15 @@ func (s *session) validateRecord(r record) error {
 // malformed journal. The original backup belongs to this run; the stage is a
 // private temporary file beside the affected document.
 func (s *session) validateMetadataPaths(r record) error {
-    t:=r.Transaction
-    if t==nil||r.Index<0||r.Index>=len(s.manifest.Items)||r.Path==""||
-        !filepath.IsAbs(r.Path)||!within(s.manifest.Root,r.Path)||filepath.Clean(r.Path)==s.manifest.Root{
-        return errors.New("invalid recorded metadata operation")
-    }
-    backup:=filepath.Join(s.dir,fmt.Sprintf("original-%d",r.Index))
-    if filepath.Clean(t.Backup)!=backup||filepath.Dir(t.Stage)!=filepath.Dir(r.Path)||
-        !strings.HasPrefix(filepath.Base(t.Stage),".local-file-renamer-")||samePath(t.Stage,r.Path){
-        return errors.New("metadata backup or staging path does not belong to this operation")
-    }
-    return nil
+	t := r.Transaction
+	if t == nil || r.Index < 0 || r.Index >= len(s.manifest.Items) || r.Path == "" ||
+		!filepath.IsAbs(r.Path) || !within(s.manifest.Root, r.Path) || filepath.Clean(r.Path) == s.manifest.Root {
+		return errors.New("invalid recorded metadata operation")
+	}
+	backup := filepath.Join(s.dir, fmt.Sprintf("original-%d", r.Index))
+	if filepath.Clean(t.Backup) != backup || filepath.Dir(t.Stage) != filepath.Dir(r.Path) ||
+		!strings.HasPrefix(filepath.Base(t.Stage), ".local-file-renamer-") || samePath(t.Stage, r.Path) {
+		return errors.New("metadata backup or staging path does not belong to this operation")
+	}
+	return nil
 }

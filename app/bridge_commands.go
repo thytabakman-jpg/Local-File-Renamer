@@ -182,7 +182,9 @@ func (a *application) bridgeAction(cmd bridgeCommand) (any, error) {
 		}
 		err = a.changeLocation(cmd.Job, revision(), *cmd.Index, cmd.Destination)
 	case "semantic_sort":
-		if !cmd.Authorized || cmd.Revision == nil || cmd.Job == "" { return nil, errors.New("Semantic refinement requires an approved run and its current revision") }
+		if !cmd.Authorized || cmd.Revision == nil || cmd.Job == "" {
+			return nil, errors.New("Semantic refinement requires an approved run and its current revision")
+		}
 		err = a.startSemanticSort(cmd.Job, revision())
 	case "reassess":
 		if cmd.Revision == nil {

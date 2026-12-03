@@ -73,11 +73,11 @@ func immediateChatPlan(message string) (chatPlan, bool) {
 	if strings.HasPrefix(lower, "compare semantic folders for file ") {
 		return chatPlan{Action: "compare_semantic_folders", Query: strings.TrimSpace(message[len("compare semantic folders for file "):])}, true
 	}
-	if strings.HasPrefix(lower,"check references to file ") {
-        return chatPlan{Action:"check_file_references",Query:strings.TrimSpace(message[len("check references to file "):])},true
-    }
-    if strings.HasPrefix(lower, "search indexed files for ") {
-		return chatPlan{Action:"search_run_evidence", Query: strings.TrimSpace(message[len("search indexed files for "):])}, true
+	if strings.HasPrefix(lower, "check references to file ") {
+		return chatPlan{Action: "check_file_references", Query: strings.TrimSpace(message[len("check references to file "):])}, true
+	}
+	if strings.HasPrefix(lower, "search indexed files for ") {
+		return chatPlan{Action: "search_run_evidence", Query: strings.TrimSpace(message[len("search indexed files for "):])}, true
 	}
 	for _, prefix := range []string{"search online for ", "search the web for ", "look up online "} {
 		if strings.HasPrefix(lower, prefix) {

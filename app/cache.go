@@ -72,7 +72,7 @@ func readCache(path string, st stamp) (assessmentCache, bool) {
 		return assessmentCache{}, false
 	}
 	var c assessmentCache
-	if json.Unmarshal(data,&c) != nil || c.Stamp != st || c.EvidenceVersion != evidenceVersion {
+	if json.Unmarshal(data, &c) != nil || c.Stamp != st || c.EvidenceVersion != evidenceVersion {
 		return assessmentCache{}, false
 	}
 	return c, true
@@ -82,8 +82,10 @@ func readCache(path string, st stamp) (assessmentCache, bool) {
 // move with the same basename and filesystem identity to reuse them.
 // The complete stamp and evidence/model settings are still checked on read.
 func stableCachePath(dir, path string, vision bool, st stamp) string {
- if st.ID == "" { return cachePath(dir,path,vision) }
- return cachePath(dir,"stable-v1:"+st.ID+"\x00"+filepath.Base(path),vision)
+	if st.ID == "" {
+		return cachePath(dir, path, vision)
+	}
+	return cachePath(dir, "stable-v1:"+st.ID+"\x00"+filepath.Base(path), vision)
 }
 
 func modelCacheKey(selection string) string {

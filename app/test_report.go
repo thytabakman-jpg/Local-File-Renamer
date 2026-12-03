@@ -193,9 +193,15 @@ func writeTestVariant(out *strings.Builder, job savedTest, index int, finding te
 	modelRows, reusedRows, evidenceRows := 0, 0, 0
 	for _, row := range finding.Rows {
 		i := row.Inspection
-		if i.ModelMS > 0 { modelRows++ }
-		if i.Cache == "Assessment reused" || i.Cache == "Folder topic reused" { reusedRows++ }
-		if i.Text || i.Metadata || i.Image { evidenceRows++ }
+		if i.ModelMS > 0 {
+			modelRows++
+		}
+		if i.Cache == "Assessment reused" || i.Cache == "Folder topic reused" {
+			reusedRows++
+		}
+		if i.Text || i.Metadata || i.Image {
+			evidenceRows++
+		}
 	}
 	fmt.Fprintf(out, "- Rows with recorded model time: %d; cached assessment rows: %d; rows with readable evidence: %d. These are row counts, not exact inference request counts.\n", modelRows, reusedRows, evidenceRows)
 	opts := job.Settings[index]
