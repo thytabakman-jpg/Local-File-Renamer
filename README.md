@@ -148,12 +148,12 @@ All paths below are repository-relative.
 
 | Workflow | Follow these files in order |
 | --- | --- |
-| Start or resume a scan | `app/ui/operations.js` → `app/main.go` / `app/bridge.go` → `app/scan_setup.go` (`launchScan`, `startLocked`, `resumeLocked`, `scanInventory`) → `app/app.go` (`run`) |
-| Assess a file | `app/worker.go` (`prepareEvidence`, `inspectPrepared`, `finalizeInspectionDecision`) → extraction, classification, naming and model helpers → journal persistence and transaction owners |
+| Start or resume a scan | Browser action adapter in `app/http_actions.go` or MCP commands in `app/bridge_commands.go` → `app/scan_setup.go` (`launchScan`, `startLocked`, `resumeLocked`, `scanInventory`) → `app/scan_runner.go` (`run`); lifecycle in `app/operation_lifecycle.go` |
+| Assess a file | `app/scan_runner.go` → `app/evidence_prepare.go` (`prepareEvidence`, `prefetchEvidence`) and `app/worker.go` (`inspectPrepared`, `finalizeInspectionDecision`) → extraction, classification, naming and model helpers → `app/proposal_build.go` (`recordSuggestion`) → journal persistence and transaction owners |
 | Review or change a proposal | `app/ui/review.js` → HTTP/MCP adapter → `app/review_preview.go` for queries/previews; `app/flagged_review.go` for recommendations and recycling; `app/control.go` for corrections/reassessment |
-| Apply or undo renames | HTTP/MCP adapter → `app/apply_all.go` for selection and revision checks → `app/journal.go` for filesystem changes and durable records; `app/control.go` for undo entry points |
-| Plan and apply moves | `app/move_assessment.go` for per-file assessment and proposal creation → `app/sorting.go` for destination scoring → `app/move_batch.go` for batch preflight, overrides and folder preparation → `app/journal.go` |
-| Detect and recycle duplicates | `app/scan_operations.go` → `app/duplicate_equivalence.go` → `app/duplicate_review.go` / `app/duplicate_batch.go` → journal validation and platform recycling |
+| Apply or undo renames | HTTP/MCP adapter → `app/apply_all.go` for selection and revision checks or `app/control.go` for undo entry points → `app/rename_transaction.go` (`renamePlan`, `finishPending`, `undoNext`) for filesystem transactions and recovery → `app/journal.go` for durable record storage |
+| Plan and apply moves | `app/move_assessment.go` for per-file assessment and proposal creation → `app/sorting.go` for destination scoring → `app/move_batch.go` for batch preflight, overrides and folder preparation → `app/rename_transaction.go` for filesystem transactions → `app/journal.go` for record storage |
+| Detect and recycle duplicates | `app/scan_operations.go` (`runDuplicates`) and `app/duplicate_equivalence.go` for detection and equivalence → `app/duplicate_review.go` for comparison, approval and shared recycling (`recycleCopies`); `app/duplicate_batch.go` owns resumable exact-batch plans and delegates recycling to that same method → journal and platform recycling |
 | Read results and compare runs | `app/review_preview.go` / `app/scan_operations.go` → `app/diagnostics.go` for reports, timing and CSV → `app/completion.go` for receipts, comparisons and zero-change explanations |
 | Install and connect | `internal/version/version.go` → `build-windows.sh` → `installer/main.go`, `installer/layout.go`, `installer/engine.go` → `internal/mcplaunch/`, `launcher/` → `app/main.go` and `app/bridge.go` |
 
@@ -165,9 +165,9 @@ Use this map before changing functionality. Locate the operational owner first; 
 
 | Responsibility | Authoritative implementation locations |
 | --- | --- |
-| Application construction, lifecycle, scan orchestration and shared view | `app.go`, `operation_lifecycle.go`, `scan_runner.go`, `session_view.go` |
+| Application construction, lifecycle, scan orchestration and shared view | `app.go` (application state and construction), `operation_lifecycle.go` (operation lifecycle), `scan_runner.go` (scan execution), `session_view.go` (view projection) |
 | Scan configuration, scope, inventory and start/resume | `scan_setup.go`; `scan_operations.go` owns operation result queries and duplicate scanning |
-| Evidence preparation, OCR, model assessment and final decision | `evidence_prepare.go`, `worker.go`, `proposal_build.go`, `extract.go`, `ocr*.go`, `media*.go`, `scan_model.go`, `model.go`, `cache.go`, `online.go` |
+| Evidence preparation, OCR, model assessment and final decision | `evidence_prepare.go` (preparation and prefetch), `worker.go` (inspection and final decision), `proposal_build.go` (proposal records and persistence handoff), `extract.go`, `ocr*.go`, `media*.go`, `scan_model.go`, `model.go`, `cache.go`, `online.go` |
 | Classification, filename rules and document-specific naming | `classification.go`, `naming.go`, `rules.go`, `title_style.go`, `article_front_matter.go`, `image_names.go`, `versions.go` |
 | Apply rename selections, revision checks and locking | `apply_all.go`; correction/reassessment and undo entry points in `control.go` |
 | Move assessment, destination validation and execution planning | `move_assessment.go`, `move_batch.go`, `sorting.go` |
