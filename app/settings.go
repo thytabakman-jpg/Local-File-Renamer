@@ -323,6 +323,18 @@ func (a *application) settingsInfo(profile string) (effectiveSettings, error) {
 
 var profileName = regexp.MustCompile(`^[\pL\pN][\pL\pN ._-]{0,39}$`)
 
+// changeProfile is the shared command boundary for browser and MCP adapters.
+// Authorization remains the responsibility of the calling interface.
+func (a *application) changeProfile(revision *uint64, name string, settings *scanSettings, activate, restore bool) error {
+	if revision == nil || (!restore && settings == nil) {
+		return errors.New("Provide the current profile revision and complete settings")
+	}
+	if restore {
+		settings, activate = nil, true
+	}
+	return a.saveProfile(*revision, name, settings, activate)
+}
+
 func (a *application) saveProfile(revision uint64, name string, settings *scanSettings, activate bool) error {
 	if !profileName.MatchString(name) || strings.TrimSpace(name) != name {
 		return errors.New("Use a profile name of 1 to 40 letters, numbers, spaces or ._-")

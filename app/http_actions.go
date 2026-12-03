@@ -138,17 +138,9 @@ func (a *application) executeHTTPAction(w http.ResponseWriter, r *http.Request, 
 			err = a.reassess(q.ID, *q.Revision, q.Indices, q.Group, q.Value, q.Refresh)
 		}
 	case "save-profile", "restore-profile":
-		if q.Revision == nil || q.Action == "save-profile" && q.Settings == nil {
-			err = fmt.Errorf("Provide the current profile revision and complete settings")
-		} else {
-			err = a.saveProfile(*q.Revision, q.Profile, q.Settings, q.Activate || q.Action == "restore-profile")
-		}
+		err = a.changeProfile(q.Revision, q.Profile, q.Settings, q.Activate, q.Action == "restore-profile")
 	case "rules":
-		if q.Revision == nil || q.Rules == nil {
-			err = fmt.Errorf("Provide the current rule revision and complete naming rules")
-		} else {
-			err = a.updateRules(*q.Revision, *q.Rules)
-		}
+		err = a.changeRules(q.Revision, q.Rules)
 	case "open-pdf":
 		path, _, readErr := a.previewFile(q.ID, q.Index)
 		if readErr != nil {

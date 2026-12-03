@@ -58,7 +58,20 @@ func (a *application) applyBridgeCommand(cmd bridgeCommand, revision uint64) (an
 	return a.bridgeApplySelection(cmd.Job, revision, cmd.Indices, cmd.Resume, cmd.Destinations)
 }
 
+// Persistent settings writes require explicit user approval through MCP.
+func bridgeSettingsAuthorized(cmd bridgeCommand) bool {
+	switch cmd.Action {
+	case "patch_settings", "save_profile", "restore_profile", "update_rules":
+		return cmd.Authorized
+	default:
+		return true
+	}
+}
+
 func (a *application) bridgeAction(cmd bridgeCommand) (any, error) {
+	if !bridgeSettingsAuthorized(cmd) {
+		return nil, errors.New("Saving settings or rules requires explicit user authorization")
+	}
 	var response any = map[string]bool{"ok": true}
 	var err error
 	revision := func() uint64 {
@@ -122,21 +135,13 @@ func (a *application) bridgeAction(cmd bridgeCommand) (any, error) {
 		}
 		response = map[string]any{"revision": info.Revision, "active": info.Active, "fields": fields}
 	case "patch_settings":
-		if !cmd.Authorized || cmd.Revision == nil {
+		if cmd.Revision == nil {
 			return nil, errors.New("Saving profile changes requires authorization and the current settings revision")
 		}
 		value, patchErr := a.patchProfile(revision(), cmd.Profile, cmd.Changes, cmd.Reset)
 		response, err = map[string]uint64{"revision": value}, patchErr
-	case "save_profile":
-		if cmd.Revision == nil || cmd.Settings == nil {
-			return nil, errors.New("Provide the current profile revision and complete settings")
-		}
-		err = a.saveProfile(revision(), cmd.Profile, cmd.Settings, cmd.Activate)
-	case "restore_profile":
-		if cmd.Revision == nil {
-			return nil, errors.New("Provide the current profile revision")
-		}
-		err = a.saveProfile(revision(), cmd.Profile, nil, true)
+	case "save_profile", "restore_profile":
+		err = a.changeProfile(cmd.Revision, cmd.Profile, cmd.Settings, cmd.Activate, cmd.Action == "restore_profile")
 	case "scan_results":
 		response, err = a.bridgeResults(cmd)
 	case "proposals":
@@ -167,10 +172,7 @@ func (a *application) bridgeAction(cmd bridgeCommand) (any, error) {
 	case "get_rules":
 		response = a.getRules()
 	case "update_rules":
-		if cmd.Rules == nil {
-			return nil, errors.New("Provide the complete naming rules and their revision")
-		}
-		err = a.updateRules(revision(), *cmd.Rules)
+		err = a.changeRules(cmd.Revision, cmd.Rules)
 	case "correct":
 		if cmd.Index == nil || cmd.Revision == nil {
 			return nil, errors.New("Provide the assessed file index and current revision")
