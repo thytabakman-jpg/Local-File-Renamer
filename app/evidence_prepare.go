@@ -21,8 +21,7 @@ func prepareEvidence(ctx context.Context, path, name, cacheName string, st stamp
 	if opts.Cache.ReuseEvidence && cacheName != "" {
 		legacy := cachePath(filepath.Dir(cacheName), path, vision)
 		for _, candidate := range []string{cacheName, legacy} {
-			if c, ok := readCache(candidate, st); ok && localEvidenceSettings(c.EvidenceConfig) == localEvidenceSettings(opts.Evidence) && c.DecodeMemory == opts.Resources.DecodeMemoryMiB &&
-				(c.OCRModel == "" || opts.Evidence.OCREngine != "tesseract" && c.OCRModel == modelCacheKey(opts.AI.Model) && c.AIConfig == opts.AI) {
+			if c, ok := readCache(candidate, st); ok && !c.MediaSampled && c.matchesEvidence(opts) {
 				if candidate != cacheName && ctx.Err() == nil {
 					// Migration is not a new assessment and must not reset retention.
 					if info, err := os.Stat(candidate); err == nil {

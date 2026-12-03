@@ -124,10 +124,10 @@ func mediaToolKey() string {
 	return strings.Join(key, "\x00")
 }
 
-func inspectSampledMedia(ctx context.Context, path, name, cacheName string, st stamp, e evidence, readMS int64, assess assessFile, opts scanSettings, refresh bool) decision {
+func inspectSampledMedia(ctx context.Context, path, name, cacheName string, st stamp, e evidence, readMS int64, assess assessFile, opts scanSettings, refresh bool) (decision, evidence) {
 	tools := mediaToolKey()
 	cached, found := readCache(cacheName, st)
-	reuse := found && opts.Cache.ReuseEvidence && cached.EvidenceConfig == opts.Evidence && cached.MediaTools == tools && cached.MediaSampled
+	reuse := found && opts.Cache.ReuseEvidence && cached.matchesEvidence(opts) && cached.MediaTools == tools && cached.MediaSampled
 	if reuse {
 		e = cached.Evidence
 	} else {
@@ -161,23 +161,22 @@ func inspectSampledMedia(ctx context.Context, path, name, cacheName string, st s
 	}
 	if !check.Text && !check.Image {
 		d.Note, d.Inspection = e.Note, check
-		return d
+		return d, e
 	}
 	var result assessment
 	var err error
-	if reuse && !refresh && opts.Cache.ReuseAssessment && cached.Model != nil && cached.AIConfig == opts.AI &&
-		cached.AssessmentVersion == assessmentVersion && cached.Kind == modelCacheKey(opts.AI.Model) {
+	if reuse && !refresh && cached.matchesModel(opts) {
 		result, check.Cache = *cached.Model, "Media assessment reused"
 	} else {
 		started := time.Now()
 		result, err = assess(ctx, name, e)
 		check.ModelMS = elapsedMS(started)
 	}
-	if opts.Cache.ReuseEvidence && ctx.Err() == nil && check.Cache != "Media assessment reused" {
-		out := assessmentCache{Stamp: st, EvidenceVersion: evidenceVersion, Evidence: e, EvidenceConfig: opts.Evidence,
-			DecodeMemory: opts.Resources.DecodeMemoryMiB, MediaSampled: true, MediaTools: tools, AIConfig: opts.AI}
+	if cacheName != "" && opts.Cache.ReuseEvidence && ctx.Err() == nil && check.Cache != "Media assessment reused" {
+		out := evidenceCache(preparedEvidence{Stamp: st}, e, "", opts)
+		out.MediaSampled, out.MediaTools = true, tools
 		if err == nil && opts.Cache.ReuseAssessment {
-			out.Model, out.AssessmentVersion, out.Kind = &result, assessmentVersion, modelCacheKey(opts.AI.Model)
+			out.storeModel(result, opts)
 		}
 		_ = atomicJSON(cacheName, out)
 	}
@@ -207,5 +206,5 @@ func inspectSampledMedia(ctx context.Context, path, name, cacheName string, st s
 		d.Note = "The existing title has useful wording. Review the sample before changing it."
 	}
 	d.Inspection = check
-	return d
+	return d, e
 }

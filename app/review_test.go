@@ -136,7 +136,10 @@ func TestSampledVideoUsesFramesAndCache(t *testing.T) {
 		return assessment{Label: "Blue Test Pattern"}, nil
 	}
 	for i := range 2 {
-		d := inspectSampledMedia(ctx, path, "clip.mp4", filepath.Join(dir, "cached.json"), st, evidence{}, 0, assess, opts, false)
+		d, usedEvidence := inspectSampledMedia(ctx, path, "clip.mp4", filepath.Join(dir, "cached.json"), st, evidence{}, 0, assess, opts, false)
+		if len(usedEvidence.Photo) == 0 {
+			t.Fatal("sampled evidence was not returned")
+		}
 		if d.Name != "Blue Test Pattern.mp4" || calls != 1 || i != 0 && d.Inspection.Cache != "Media assessment reused" {
 			t.Fatalf("%+v (calls: %d)", d, calls)
 		}

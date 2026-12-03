@@ -7,7 +7,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -182,12 +181,14 @@ func inspectPrepared(ctx context.Context, s *session, assess assessFile, transcr
 	}
 	if isMedia(name) {
 		if opts.Evidence.MediaSamples && assess != nil {
-			return inspectSampledMedia(ctx, item.Path, name, cacheName, st, e, readMS, assess, opts, refresh), st, ctx.Err()
+			var d decision
+			d, e = inspectSampledMedia(ctx, item.Path, name, cacheName, st, e, readMS, assess, opts, refresh)
+			return d, st, ctx.Err()
 		}
 		d := inspectMediaTitle(name, e)
 		d.Inspection.ReadMS = readMS
 		if cacheName != "" && opts.Cache.ReuseEvidence && !reused && ctx.Err() == nil {
-			_ = atomicJSON(cacheName, assessmentCache{Stamp: st, EvidenceVersion: evidenceVersion, Evidence: e, EvidenceConfig: opts.Evidence, DecodeMemory: opts.Resources.DecodeMemoryMiB})
+			_ = atomicJSON(cacheName, evidenceCache(*pre, e, "", opts))
 		}
 		return d, st, ctx.Err()
 	}
@@ -235,8 +236,7 @@ func inspectNaming(ctx context.Context, s *session, assess assessFile, transcrib
 				known.Name == name && !s.manifest.SortFolders && !s.manifest.RepairMetadata &&
 				(slices.Contains([]string{".txt", ".md", ".csv", ".log"}, strings.ToLower(extension(name))) || known.Outcome == "Name verified") {
 				check.AI = "Formatting only"
-			} else if opts.Cache.ReuseAssessment && !refresh && reused && cached.Model != nil && cached.AIConfig == opts.AI && cached.AssessmentVersion == assessmentVersion &&
-				cached.Kind == modelCacheKey(opts.AI.Model) && reflect.DeepEqual(cached.Rules, rules) {
+			} else if !refresh && reused && cached.matchesNamingModel(opts) {
 				a, used, check.AI, check.Cache = *cached.Model, true, "Used", "Assessment reused"
 			} else {
 				inference := time.Now()
@@ -251,7 +251,8 @@ func inspectNaming(ctx context.Context, s *session, assess assessFile, transcrib
 	if cacheName != "" && opts.Cache.ReuseEvidence && ctx.Err() == nil && ocrErr == nil && (!reused || used && check.Cache != "Assessment reused") {
 		cached := evidenceCache(*pre, e, ocrStatus, opts)
 		if used && opts.Cache.ReuseAssessment {
-			cached.Model, cached.AssessmentVersion, cached.Kind, cached.Rules, cached.AIConfig = &a, assessmentVersion, modelCacheKey(opts.AI.Model), rules, opts.AI
+			cached.storeModel(a, opts)
+			cached.Rules = rules
 		}
 		_ = atomicJSON(cacheName, cached)
 	}

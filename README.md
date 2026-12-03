@@ -1,6 +1,6 @@
-# Local File Renamer 4.7
+# Local File Renamer 4.8
 
-The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.7 consolidates shared settings mutation and removes redundant chat scan scope handling. The latest qualified Windows x64 installer is available from the release link below.
+The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.8 consolidates evidence-cache admission and shared semantic processing, and preserves sampled media evidence for saved-run search. The latest qualified Windows x64 installer is available from the release link below.
 
 **Download:** [Latest Windows Setup (.exe)](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest/download/LocalFileRenamer-Setup.exe). The [latest release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) is the sole authoritative distribution location.
 
@@ -191,7 +191,7 @@ Use this map before changing functionality. Locate the operational owner first; 
 
 Paths in the table are relative to `app/` unless stated otherwise. Keep authorization specific to each interface, but route accepted requests through the same domain methods. Never bypass revision checks, lock ownership, root and fingerprint validation, the journal, explicit duplicate approval, or preview-only permissions. Preserve journal formats, command names, response shapes and saved-run compatibility when refactoring. Avoid changing naming policy, error recovery or filesystem effects in a purely structural commit. Prefer existing files and small coherent functions; add an abstraction only when it eliminates a demonstrated ownership or dependency problem.
 
-Semantic evidence admission, representative sampling and vector validation belong to `semantic_evidence.go`. The embedding provider/cache and pure folder scorer serve both individual comparison and Sorter refinement. Only kept-location rows anchor Sorter profiles; unresolved and proposed moves do not. All new suggestions use the existing journal and review gate. Scoring is not deletion authority. Test empty and mixed-topic folders, exact-copy bias, stale evidence, cancelled batches, missing models and constrained hardware before release.
+Semantic evidence admission, representative sampling, vector validation and shared embedding orchestration belong to `semantic_evidence.go`. The embedding provider/cache and pure folder scorer serve both individual comparison and Sorter refinement. Only kept-location rows anchor Sorter profiles; unresolved and proposed moves do not. All new suggestions use the existing journal and review gate. Scoring is not deletion authority. Test empty and mixed-topic folders, exact-copy bias, stale evidence, cancelled batches, missing models and constrained hardware before release.
 
 ### Verification before distribution
 

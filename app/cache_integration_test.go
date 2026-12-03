@@ -217,3 +217,58 @@ func TestClearModelDiagnosticsPreservesRunAndUnrelatedFiles(t *testing.T) {
 		t.Fatal("repeat clear failed")
 	}
 }
+
+func TestSampledEvidenceCacheIsolationAndReuse(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "clip.mp4")
+	writeTestFile(t, path, "not actual media")
+	st, err := fingerprint(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := defaultSettings()
+	opts.Evidence.MediaSamples = true
+	key := stableCachePath(dir, path, true, st)
+	cached := evidenceCache(preparedEvidence{Stamp: st}, evidence{Text: "sampled speech about grief"}, "", opts)
+	cached.MediaSampled, cached.MediaTools = true, mediaToolKey()
+	cached.storeModel(assessment{Label: "Grief lecture"}, opts)
+	if err := atomicJSON(key, cached); err != nil {
+		t.Fatal(err)
+	}
+	pre := prepareEvidence(ctx, path, filepath.Base(path), key, st, true, opts)
+	if pre.Reused || strings.Contains(pre.Evidence.Text, "sampled speech") {
+		t.Fatal("sampled evidence leaked into ordinary extraction")
+	}
+	calls := 0
+	_, used := inspectSampledMedia(ctx, path, filepath.Base(path), key, st, pre.Evidence, 0, func(context.Context, string, evidence) (assessment, error) {
+		calls++
+		return assessment{}, nil
+	}, opts, false)
+	if calls != 0 || used.Text != cached.Evidence.Text {
+		t.Fatalf("sampled evidence not returned on cache hit: %d %+v", calls, used)
+	}
+	opts.Cache.KeepRunEvidence = true
+	s := &session{dir: t.TempDir(), cacheDir: dir, fileCount: 1, manifest: manifest{Root: dir, Operation: scanRename, Items: []entry{{Path: path}}}}
+	d, _, err := inspectFile(ctx, s, func(context.Context, string, evidence) (assessment, error) {
+		t.Fatal("cached assessment unexpectedly recomputed")
+		return assessment{}, nil
+	}, nil, 0, "", false, opts)
+	if err != nil || d.Inspection.Cache != "Media assessment reused" {
+		t.Fatalf("unexpected inspection: %+v %v", d, err)
+	}
+	rec, err := readRunEvidence(s.evidenceDir(), 0)
+	if err != nil || rec.Evidence.Text != cached.Evidence.Text {
+		t.Fatalf("saved run lost sampled evidence: %+v %v", rec, err)
+	}
+	changed := opts
+	changed.Resources.DecodeMemoryMiB++
+	if cached.matchesEvidence(changed) {
+		t.Fatal("incompatible resource settings accepted")
+	}
+	changed = opts
+	changed.AI.ResponseTokens++
+	if cached.matchesModel(changed) {
+		t.Fatal("incompatible model settings accepted")
+	}
+}

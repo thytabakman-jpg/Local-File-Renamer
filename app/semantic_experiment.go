@@ -45,63 +45,6 @@ func (a *application) downloadEmbedding(ctx context.Context) (chatReply, error) 
 	})
 }
 
-// Shared run-scoped embedding cache and pinned-model inference.
-func (a *application) embedSemanticDocuments(ctx context.Context, opts scanSettings, s *session, docs []semanticDocument) (map[string]semanticVector, int, int, error) {
-	modelPath, err := verifyEmbeddingModel(ctx, a.modelDir)
-	if err != nil {
-		return nil, 0, 0, err
-	}
-	dir, err := requireSemanticVectorDir(s.dir)
-	if err != nil {
-		return nil, 0, 0, err
-	}
-	vectors := map[string]semanticVector{}
-	var pending []string
-	seen := map[string]bool{}
-	for _, d := range docs {
-		for _, input := range d.segments {
-			if err := ctx.Err(); err != nil {
-				return nil, 0, 0, err
-			}
-			key := semanticInputKey(input)
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			if v, ok := readSemanticVector(dir, input); ok {
-				vectors[key] = v
-			} else {
-				pending = append(pending, input)
-			}
-		}
-	}
-	cached := len(vectors)
-	if len(pending) > 0 {
-		m, err := startEmbeddingModel(ctx, a.backend, modelPath, filepath.Join(s.dir, "embedding-model.log"), opts)
-		if err != nil {
-			return nil, 0, 0, err
-		}
-		defer m.Close()
-		for i := 0; i < len(pending); i += embeddingBatchSize {
-			if err := ctx.Err(); err != nil {
-				return nil, 0, 0, err
-			}
-			inputs := pending[i:min(i+embeddingBatchSize, len(pending))]
-			batch, err := m.embedSemanticBatch(ctx, inputs)
-			if err != nil {
-				return nil, 0, 0, err
-			}
-			for j, input := range inputs {
-				if err = saveSemanticVector(dir, input, batch[j]); err != nil {
-					return nil, 0, 0, err
-				}
-				vectors[semanticInputKey(input)] = batch[j]
-			}
-		}
-	}
-	return vectors, cached, len(pending), nil
-}
-
 func (a *application) compareSemanticFolders(ctx context.Context, job string, index int) (chatReply, error) {
 	if job == "" {
 		return chatReply{}, errors.New("Select a saved run first")

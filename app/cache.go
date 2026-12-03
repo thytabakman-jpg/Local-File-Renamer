@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"path/filepath"
+	"reflect"
 )
 
 // Evidence format version is independent of the application release.
@@ -40,6 +41,24 @@ const moveTopicVersion = "2"
 func localEvidenceSettings(config evidenceSettings) evidenceSettings {
 	config.OnlineDates = ""
 	return config
+}
+
+// Cache admission is shared; sampled media additionally requires matching tools.
+func (c assessmentCache) matchesEvidence(opts scanSettings) bool {
+	return localEvidenceSettings(c.EvidenceConfig) == localEvidenceSettings(opts.Evidence) && c.DecodeMemory == opts.Resources.DecodeMemoryMiB &&
+		(c.OCRModel == "" || opts.Evidence.OCREngine != "tesseract" && c.OCRModel == modelCacheKey(opts.AI.Model) && c.AIConfig == opts.AI)
+}
+
+func (c assessmentCache) matchesModel(opts scanSettings) bool {
+	return opts.Cache.ReuseAssessment && c.Model != nil && c.AIConfig == opts.AI && c.AssessmentVersion == assessmentVersion && c.Kind == modelCacheKey(opts.AI.Model)
+}
+
+func (c assessmentCache) matchesNamingModel(opts scanSettings) bool {
+	return c.matchesModel(opts) && reflect.DeepEqual(c.Rules, opts.Naming)
+}
+
+func (c *assessmentCache) storeModel(a assessment, opts scanSettings) {
+	c.Model, c.AssessmentVersion, c.Kind, c.AIConfig = &a, assessmentVersion, modelCacheKey(opts.AI.Model), opts.AI
 }
 
 func evidenceCache(pre preparedEvidence, e evidence, ocr string, opts scanSettings) assessmentCache {
