@@ -14,6 +14,25 @@ func (a *application) executeChat(ctx context.Context, plan chatPlan, folder str
 	v := a.snapshot()
 	response := chatReply{}
 	switch plan.Action {
+	case "preview_consolidation":
+		fields := strings.Fields(strings.ReplaceAll(plan.Query, ",", " "))
+		if len(fields) != 2 {
+			return response, errors.New("Use: preview consolidation for files N M (two duplicate scan file indices)")
+		}
+		first, firstErr := strconv.Atoi(fields[0])
+		second, secondErr := strconv.Atoi(fields[1])
+		if firstErr != nil || secondErr != nil || first < 0 || second < 0 {
+			return response, errors.New("Supply two numeric file indices")
+		}
+		draft, err := a.previewConsolidation(ctx, v.Job, v.Revision, first, second)
+		if err != nil {
+			return response, err
+		}
+		return chatReply{Message: "Complete source transfer verified. Download the working copy and provenance manifest for review. " + draft.Relationship.Detail + " No synthesis, reference rewriting, retirement or replacement has been approved. Both originals remain unchanged.", Consolidation: &draft}, nil
+	case "compare_ai_models":
+		root := strings.TrimSpace(folder)
+		if root == "" { root = v.Root }
+		return chatReply{Message: "Review the comparison plan, select a representative folder and enter expected filenames. The test uses frozen copies, reports accuracy and time, and tries a selective larger-model second pass. Install the listed models before approving. No default is changed.", TestDraft: modelComparisonPlan(root)}, nil
 	case "semantic_sort":
 		if err := a.startSemanticSort(v.Job, v.Revision); err != nil {
 			return response, err

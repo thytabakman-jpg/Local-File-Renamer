@@ -73,6 +73,12 @@ func immediateChatPlan(message string) (chatPlan, bool) {
 	if strings.HasPrefix(lower, "compare semantic folders for file ") {
 		return chatPlan{Action: "compare_semantic_folders", Query: strings.TrimSpace(message[len("compare semantic folders for file "):])}, true
 	}
+	if strings.HasPrefix(lower, "preview consolidation for files ") {
+		return chatPlan{Action: "preview_consolidation", Query: strings.TrimSpace(message[len("preview consolidation for files "):])}, true
+	}
+	if strings.TrimSpace(lower) == "compare ai models" {
+		return chatPlan{Action: "compare_ai_models"}, true
+	}
 	if strings.HasPrefix(lower, "check references to file ") {
 		return chatPlan{Action: "check_file_references", Query: strings.TrimSpace(message[len("check references to file "):])}, true
 	}
