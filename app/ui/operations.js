@@ -2,6 +2,7 @@
 
 let operationKey = "";
 let operationRequest;
+let keptLocationRequest;
 let operationJob = "";
 let moveFolders = [];
 let selectedFolder = "";
@@ -16,6 +17,8 @@ let recycleBatchRunning = false;
 
 function resetOperationReview() {
   operationRequest?.abort();
+  keptLocationRequest?.abort();
+  keptLocationRequest = undefined;
   operationRequest = undefined;
   operationKey = "";
 }
@@ -105,27 +108,41 @@ async function updateOperationReview(state) {
 }
 
 el("kept-locations").ontoggle = () => {
-  if (el("kept-locations").open && latest.Operation === "move" && !latest.Busy) loadKeptLocations(latest, 0);
+  if (el("kept-locations").open && latest.Operation === "move" && !latest.Busy) {
+    loadKeptLocations(latest, 0);
+  } else {
+    keptLocationRequest?.abort();
+    keptLocationRequest = undefined;
+  }
 };
 
 async function loadKeptLocations(state, offset) {
+  keptLocationRequest?.abort();
+  const request = new AbortController();
+  keptLocationRequest = request;
+  const current = () => keptLocationRequest === request && latest.Job === state.Job && latest.Revision === state.Revision;
+  const next = el("kept-location-next");
+  next.disabled = true;
+  const timeout = setTimeout(() => request.abort(), 5000);
   const query = new URLSearchParams({job: state.Job, revision: state.Revision, offset});
   try {
-    const response = await fetch("/api/kept-locations?" + query, {cache: "no-store"});
+    const response = await fetch("/api/kept-locations?" + query, {cache: "no-store", signal: request.signal});
     if (!response.ok) throw new Error((await response.text()).trim());
     const page = await response.json();
-    if (latest.Job !== state.Job || latest.Revision !== state.Revision) return;
+    if (!current()) return;
     el("kept-location-rows").replaceChildren(...page.Rows.map(row => {
       const item = document.createElement("li");
       item.textContent = leaf(row.Path) + " · " + parentFolder(row.Path) + " · " + row.Reason;
       return item;
     }));
     el("kept-location-status").textContent = page.Total ? (offset + 1) + "–" + (offset + page.Rows.length) + " of " + page.Total : "No files were kept in place.";
-    const next = el("kept-location-next");
     show("kept-location-next", Boolean(page.NextOffset));
     next.onclick = () => loadKeptLocations(state, page.NextOffset);
   } catch (error) {
-    if (latest.Job === state.Job && latest.Revision === state.Revision) el("kept-location-status").textContent = error.message;
+    if (current()) el("kept-location-status").textContent = error.message;
+  } finally {
+    clearTimeout(timeout);
+    if (current()) next.disabled = false;
   }
 }
 
