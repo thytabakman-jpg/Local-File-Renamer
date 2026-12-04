@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -96,5 +97,29 @@ func TestReferenceReviewIncludesDefinitionsAndHTML(t *testing.T) {
 	if len(got) != len(want) { t.Fatal(got) }
 	for i, name := range want {
 		if !samePath(got[i], filepath.Join(root, name)) { t.Fatal(got) }
+	}
+}
+
+func TestReferenceReviewPrioritizesSelectedMarkdownBeyondFileLimit(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target.md")
+	incoming := filepath.Join(root, "incoming.md")
+	writeTestFile(t, target, "[outgoing](other.txt)")
+	writeTestFile(t, incoming, "[target](target.md)")
+	items := []entry{{Path: incoming}}
+	for i := 1; i < referenceFileLimit; i++ {
+		items = append(items, entry{Path: filepath.Join(root, fmt.Sprintf("missing-%d.md", i))})
+	}
+	items = append(items, entry{Path: target})
+	s := &session{manifest: manifest{Root: root, Items: items}, fileCount: len(items), plans: make([]record, len(items))}
+	a := &application{s: s, v: view{Job: "test"}}
+	review, err := a.snapshotReferenceReview(context.Background(), "test", len(items)-1)
+	if err != nil || review.eligible != len(items) || len(review.paths) != referenceFileLimit || review.paths[0] != target {
+		t.Fatalf("selected file not prioritized within budget: %v, %v", review.eligible, err)
+	}
+	got, err := a.checkFileReferences(context.Background(), "test", len(items)-1)
+	if err != nil || len(got.Groups) != 2 || len(got.Groups[0].Files) != 1 || got.Groups[0].Files[0] != "incoming.md" ||
+		len(got.Groups[1].Files) != 1 || got.Groups[1].Files[0] != "other.txt" || !strings.Contains(got.Message, fmt.Sprintf("inspected 2 of %d", len(items))) {
+		t.Fatalf("reference coverage: %+v %v", got, err)
 	}
 }

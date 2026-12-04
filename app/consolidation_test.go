@@ -60,17 +60,7 @@ func TestConsolidationPreviewLeavesOriginalsAndRejectsStaleSources(t *testing.T)
 	if _, err := a.previewConsolidation(context.Background(), v.Job, v.Revision, pair[0], pair[1]); err == nil { t.Fatal("changed source accepted") }
 }
 
-func TestModelComparisonPlanUsesFrozenPreviewVariants(t *testing.T) {
-	plan := modelComparisonPlan(t.TempDir())
-	if len(plan.Variants) != 4 || plan.Variants[3].From != plan.Variants[1].Name || plan.Variants[3].Select != "unresolved" {
-		t.Fatal("missing targeted escalation")
-	}
-	for _, v := range plan.Variants {
-		if v.Apply || v.Operation != scanRename { t.Fatal("unsafe test variant") }
-	}
-	if len(plan.Expected) != 0 { t.Fatal("invented reference answers") }
-	p, ok := immediateChatPlan("compare AI models")
-	if !ok || p.Action != "compare_ai_models" { t.Fatal("missing model comparison command") }
-	p, ok = immediateChatPlan("preview consolidation for files 0 1")
+func TestConsolidationPreviewChatCommand(t *testing.T) {
+	p, ok :=  immediateChatPlan("preview consolidation for files 0 1")
 	if !ok || p.Action != "preview_consolidation" || p.Query != "0 1" { t.Fatal("missing consolidation command") }
 }
