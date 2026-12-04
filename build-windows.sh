@@ -80,14 +80,14 @@ obtain_engine() {
 }
 
 assemble_payload() {
- python3 - "$archive" "$work/LocalFileRenamer.exe" "$work/LocalFileRenamer-MCP.exe" "${MIGRATOR_ZIP:-}" <<'PY'
+ python3 - "$archive" "$work/LocalFileRenamer.exe" "$work/LocalFileRenamer-MCP.exe" "${MIGRATOR_ZIP:-$PWD/packaging/github-migrator-v3.zip}" <<'PY'
 import hashlib
 import sys
 import zipfile
 from pathlib import Path
 
 archive, app, launcher = map(Path, sys.argv[1:4])
-migrator = Path(sys.argv[4]) if sys.argv[4] else None
+migrator = Path(sys.argv[4])
 expected = "e61b81d5e11f49edc88c00aa7513291e0be6a341ff8498083f775ee721568be4"
 if hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
     raise SystemExit("The llama.cpp binary archive did not match its expected checksum.")

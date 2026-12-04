@@ -37,7 +37,7 @@ func TestGitHubMigrationArchiveAndPages(t *testing.T) {
 }
 func TestGitHubMigrationEngineProbe(t *testing.T) {
 	archive:=os.Getenv("MIGRATOR_ZIP")
-	if archive=="" { t.Skip("MIGRATOR_ZIP is required for the pinned-engine integration test") }
+	if archive=="" { archive=filepath.Join("..","packaging","github-migrator-v3.zip") }
 	data,e:=os.ReadFile(archive);if e!=nil {t.Fatal(e)}
 	home:=t.TempDir()
 	if e=githubInstallArchive(home,data);e!=nil {t.Fatal(e)}
