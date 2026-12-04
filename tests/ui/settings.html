@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Profile interaction regression</title></head>
+<body>
+<select id="profiles"></select><input id="profile-name"><button id="save-profile">Save</button><button id="restore-profile">Activate</button>
+<div id="profile-fields"></div><p id="profile-effective"></p><pre id="result">RUNNING</pre>
+<script src="settings-test.js"></script>
+<script src="../../app/ui/settings.js"></script>
+<script>runSettingsTests().catch(err => { el("result").textContent = "FAIL: " + err.stack; });</script>
+</body></html>

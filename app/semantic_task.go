@@ -38,6 +38,8 @@ func (a *application) beginSemanticWork(phase, job string, validate func(*sessio
 }
 
 func (a *application) finishSemanticWork(err error, message string) {
-	defer func() { <-a.chat.slot }()
-	a.finishWithMessage(err, message)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	<-a.chat.slot
+	a.finishLocked(err, message)
 }

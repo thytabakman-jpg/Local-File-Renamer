@@ -49,6 +49,12 @@ func (a *application) finish(err error) { a.finishWithMessage(err, "") }
 func (a *application) finishWithMessage(err error, message string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.finishLocked(err, message)
+}
+
+// finishLocked requires a.mu. Callers with additional operation resources can
+// release those resources before exposing idle state or signalling completion.
+func (a *application) finishLocked(err error, message string) {
 	if a.scanActive {
 		now := time.Now()
 		c := stoppedClock(a.s.clock, now, len(a.s.plans) < len(a.s.manifest.Items) || a.s.automaticRenamePending())
