@@ -73,6 +73,11 @@ func (a *application) snapshotReferenceReview(ctx context.Context, job string, i
 	review := referenceReview{session: s, job: job, root: s.manifest.Root,
 		target: s.currentPath(s.manifest.Items[index].Path, index), revision: s.planRevision,
 		undoCount: s.undoCount, moveCount: len(s.moves)}
+	// Reserve the first slot for the selected Markdown file so its outgoing
+	// references are considered even when the inventory or byte budget is large.
+	if strings.EqualFold(extension(s.manifest.Items[index].Path), ".md") {
+		review.paths = append(review.paths, review.target)
+	}
 	for i, item := range s.manifest.Items[:min(s.fileCount, len(s.manifest.Items))] {
 		if err := ctx.Err(); err != nil {
 			return referenceReview{}, err
@@ -81,7 +86,7 @@ func (a *application) snapshotReferenceReview(ctx context.Context, job string, i
 			continue
 		}
 		review.eligible++
-		if item.Skip || len(review.paths) >= referenceFileLimit {
+		if i == index || item.Skip || len(review.paths) >= referenceFileLimit {
 			continue
 		}
 		review.paths = append(review.paths, s.currentPath(item.Path, i))
