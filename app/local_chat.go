@@ -89,6 +89,7 @@ type chatReply struct {
 	Groups          []chatResultGroup `json:",omitempty"`
 
 	TestDraft *testPlan `json:",omitempty"`
+	Consolidation *consolidationDraft `json:",omitempty"`
 
 	Message   string
 	Sources   []onlineSource `json:",omitempty"`

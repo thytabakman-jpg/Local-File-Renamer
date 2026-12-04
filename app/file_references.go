@@ -17,16 +17,20 @@ const referenceFileLimit = 500
 const referenceByteLimit = 256 << 10
 const referenceTotalLimit = 16 << 20
 
-// Advisory discovery of simple inline Markdown links and images. This is not
-// a general Markdown parser, nor an authorization to rewrite a reference.
-// Unsupported constructs and unscanned files cannot establish absence.
+// Advisory discovery of common inline links, reference definitions and
+// quoted HTML href/src. This is not a full Markdown or HTML parser.
 var inlineRelativeReference = regexp.MustCompile(`\]\((<[^>\r\n]+>|[^\s()<>]+)\)`)
+var definitionRelativeReference = regexp.MustCompile(`(?m)^[ \t]{0,3}\[[^\]\r\n]+\]:[ \t]*(<[^>\r\n]+>|[^\s<>]+)`)
+var htmlRelativeReference = regexp.MustCompile(`(?i)\b(?:href|src)\s*=\s*(?:"([^"\r\n]+)"|'([^'\r\n]+)')`)
 
 func relativeMarkdownTargets(root, source, text string) []string {
 	seen := map[string]bool{}
 	var result []string
-	for _, m := range inlineRelativeReference.FindAllStringSubmatch(text, -1) {
-		raw := strings.Trim(m[1], "<>")
+	for _, pattern := range []*regexp.Regexp{inlineRelativeReference, definitionRelativeReference, htmlRelativeReference} {
+		for _, m := range pattern.FindAllStringSubmatch(text, -1) {
+			raw := m[1]
+			if raw == "" && len(m) > 2 { raw = m[2] }
+			raw = strings.Trim(raw, "<>")
 		u, err := url.Parse(raw)
 		if err != nil || u.Scheme != "" || u.Host != "" || u.Path == "" || strings.HasPrefix(u.Path, "/") || strings.Contains(u.Path, "\\") {
 			continue
@@ -40,7 +44,8 @@ func relativeMarkdownTargets(root, source, text string) []string {
 			continue
 		}
 		seen[target] = true
-		result = append(result, target)
+			result = append(result, target)
+		}
 	}
 	return result
 }
@@ -198,5 +203,5 @@ func (a *application) checkFileReferences(ctx context.Context, job string, index
 	if len(outbound) > 0 {
 		groups = append(groups, chatResultGroup{Label: "Possible outgoing references (up to 100 shown)", Files: outbound})
 	}
-	return chatReply{Message: fmt.Sprintf("Reference review for %s: inspected %d of %d inventoried Markdown files; %d skipped; %d possible incoming references. Simple inline relative links only, including possible code examples; other formats, reference definitions, complex syntax and files outside this scan are not covered. No changes made. An empty result does not establish that moving this file is safe.", relative(review.target), scanned, review.eligible, review.eligible-scanned, len(inbound)), Groups: groups}, nil
+	return chatReply{Message: fmt.Sprintf("Reference review for %s: inspected %d of %d inventoried Markdown files; %d skipped; %d possible incoming references. Common inline relative links, reference definitions and quoted HTML href/src are inspected, including possible code examples; dynamic, complex, unsupported or out-of-scope references are not covered. No changes made. An empty result does not establish that moving this file is safe.", relative(review.target), scanned, review.eligible, review.eligible-scanned, len(inbound)), Groups: groups}, nil
 }

@@ -86,3 +86,15 @@ func TestReferenceReviewReportsInboundAndOutbound(t *testing.T) {
 		t.Fatalf("%+v %v", got, err)
 	}
 }
+
+func TestReferenceReviewIncludesDefinitionsAndHTML(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "notes", "index.md")
+	text := "[ref]: ../a.md#anchor \"title\"\n[another]: <../two%20words.md>\n<a href='../b.md#part'>b</a>\n<img src=\"../c.png\">\n[web]: https://example.com/a\n<a href='../../outside.md'>outside</a>"
+	got := relativeMarkdownTargets(root, path, text)
+	want := []string{"a.md", "two words.md", "b.md", "c.png"}
+	if len(got) != len(want) { t.Fatal(got) }
+	for i, name := range want {
+		if !samePath(got[i], filepath.Join(root, name)) { t.Fatal(got) }
+	}
+}

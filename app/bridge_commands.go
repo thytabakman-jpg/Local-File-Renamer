@@ -183,6 +183,27 @@ func (a *application) bridgeAction(cmd bridgeCommand) (any, error) {
 			return nil, errors.New("Provide the assessed file index and current revision")
 		}
 		err = a.changeLocation(cmd.Job, revision(), *cmd.Index, cmd.Destination)
+	case "consolidation_review":
+		if !cmd.IncludeNames || cmd.Revision == nil || len(cmd.Indices) != 2 {
+			return nil, errors.New("Provide the current job revision, two file indices and explicit request for names")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		draft, draftErr := a.previewConsolidation(ctx, cmd.Job, *cmd.Revision, cmd.Indices[0], cmd.Indices[1])
+		draft.Text = ""
+		return draft, draftErr
+	case "reference_review":
+		if !cmd.IncludeNames || cmd.Index == nil {
+			return nil, errors.New("Provide a file index and explicit request for names")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		return a.checkFileReferences(ctx, cmd.Job, *cmd.Index)
+	case "model_comparison_plan":
+		if !filepath.IsAbs(cmd.Root) {
+			return nil, errors.New("Choose an absolute representative test folder")
+		}
+		return modelComparisonPlan(filepath.Clean(cmd.Root)), nil
 	case "semantic_sort":
 		if !cmd.Authorized || cmd.Revision == nil || cmd.Job == "" {
 			return nil, errors.New("Semantic refinement requires an approved run and its current revision")

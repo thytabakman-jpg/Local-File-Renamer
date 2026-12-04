@@ -57,6 +57,36 @@ function showChatReply(reply) {
     }
     message.append(list);
   }
+  if (reply.Consolidation) {
+    const draft = reply.Consolidation;
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Inspect literal source transfer";
+    const preview = document.createElement("pre");
+    preview.textContent = draft.Text;
+    preview.style.whiteSpace = "pre-wrap";
+    details.append(summary, preview);
+    message.append(details);
+    // Save explicitly through the browser; never write or retire source files.
+    function addDownload(label, name, content, type) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "secondary";
+      button.textContent = label;
+      button.addEventListener("click", () => {
+        const url = URL.createObjectURL(new Blob([content], {type}));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      message.append(button);
+    }
+    addDownload("Download working copy", "Consolidation Working Copy v1.txt", draft.Text, "text/plain;charset=utf-8");
+    const {Text, ...manifest} = draft;
+    addDownload("Download source manifest", "Consolidation Source Manifest v1.json", JSON.stringify(manifest, null, 2), "application/json");
+  }
   if (reply.TestDraft) message.append(testPlanEditor(reply.TestDraft));
   if (reply.Approval) {
     const button = document.createElement("button");
