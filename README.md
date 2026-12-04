@@ -10,6 +10,10 @@ The application provides local file naming, folder organisation, duplicate revie
 
 Local File Renamer for Windows x64 proposes filename changes and file moves, and checks for duplicates. Setup installs for the current user and adds a Start menu shortcut. The launcher opens the app at `http://127.0.0.1:39173/`.
 
+## GitHub migration (integration candidate)
+
+The GitHub tab uses the independently qualified GitHub Migrator v3 engine through the same Local File Renamer application and MCP bridge. Preparation is read-only, publication requires the exact reviewed plan, and source disposition is separately approved after history access is confirmed. The optional installer input `MIGRATOR_ZIP` embeds the pinned engine; otherwise import the exact v3 ZIP once in the tab. Python 3.10+, Git and GitHub CLI are prerequisites. See [GitHub migration integration](GitHub%20Migration%20Integration%20v1.md) for the workflow, architecture, MCP action contract and remaining qualification gates. This feature branch is not a qualified Windows release.
+
 ## Scan and review
 
 Choose a **Scan type** and a folder using the Windows picker or by pasting its path. The default scope is all file types, including extensionless files, with subfolders included. The setup page shows when a saved profile narrows the scope. Choose **All file types** to clear profile file, path and size restrictions for this run, or **Selected file types** to choose extensions. The scanner works within the selected folder and skips links and junctions.

@@ -80,13 +80,14 @@ obtain_engine() {
 }
 
 assemble_payload() {
- python3 - "$archive" "$work/LocalFileRenamer.exe" "$work/LocalFileRenamer-MCP.exe" <<'PY'
+ python3 - "$archive" "$work/LocalFileRenamer.exe" "$work/LocalFileRenamer-MCP.exe" "${MIGRATOR_ZIP:-}" <<'PY'
 import hashlib
 import sys
 import zipfile
 from pathlib import Path
 
-archive, app, launcher = map(Path, sys.argv[1:])
+archive, app, launcher = map(Path, sys.argv[1:4])
+migrator = Path(sys.argv[4]) if sys.argv[4] else None
 expected = "e61b81d5e11f49edc88c00aa7513291e0be6a341ff8498083f775ee721568be4"
 if hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
     raise SystemExit("The llama.cpp binary archive did not match its expected checksum.")
@@ -102,6 +103,11 @@ with zipfile.ZipFile(archive) as upstream, zipfile.ZipFile("installer/payload.zi
             setup.writestr(f"engine/{name}", upstream.read(name))
     setup.write(app, app.name)
     setup.write(launcher, launcher.name)
+    if migrator is not None:
+        data = migrator.read_bytes()
+        if len(data) != 54635 or hashlib.sha256(data).hexdigest() != "121198f92f20fb2a801f8882e6922977f05c9f552c8a9a5a704cf15018c3ba4f":
+            raise SystemExit("GitHub Migrator v3 archive identity mismatch.")
+        setup.writestr("github-migrator-v3.zip", data)
     setup.write("LICENSE")
     setup.write("README.md")
     for path in sorted(Path("licenses").iterdir()):

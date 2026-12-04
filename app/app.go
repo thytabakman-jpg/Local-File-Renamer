@@ -35,6 +35,7 @@ type view struct {
 
 type application struct {
 	operationState
+	github githubMigrationService
 	tests                   testRunState
 	chat                    chatSession
 	online                  *onlineLookup

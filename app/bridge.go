@@ -13,6 +13,7 @@ import (
 const bridgeURL = "http://127.0.0.1:39173/api/bridge"
 
 type bridgeCommand struct {
+	GitHub *githubCommand `json:"github,omitempty"`
 	Test          *testPlan                  `json:"test_plan,omitempty"`
 	Action        string                     `json:"action"`
 	Operation     scanOperation              `json:"operation,omitempty"`
