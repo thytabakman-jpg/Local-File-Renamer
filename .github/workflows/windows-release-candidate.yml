@@ -235,6 +235,7 @@ jobs:
           assert results['baseline'] and not missing
           PY
           for f in app/ui/*.js tests/ui/*.js; do node --check "$f"; done
+          node --test tests/ui/operation-results-test.cjs
       - name: Exercise profile settings in a real browser
         shell: bash
         run: |

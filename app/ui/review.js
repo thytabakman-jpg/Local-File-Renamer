@@ -48,6 +48,7 @@ function updateReview(state) {
   el("review-inventory").textContent = state.Job ? describeInventory(state) + " · " + state.ScopeDescription +
     (!state.Busy && state.OutcomeReason ? " · " + state.OutcomeReason : "") : "";
   if (state.StartingRoot) {
+    resetOperationReview();
     show("operation-review", false);
     show("filename-review", true);
     el("review-context").textContent = "Finding files in " + state.StartingRoot;
@@ -66,6 +67,7 @@ function updateReview(state) {
     updateOperationReview(state);
     return;
   }
+  resetOperationReview();
   const phase = phases[state.Phase] || state.Phase;
   el("review-context").textContent = state.Job ?
     [leaf(state.Root), phase, state.Partial ? "Local AI off" : "Local AI on", state.PreviewOnly ? "Preview only" : state.ExecutionMode === "automatic" ? "Automatic" : "Review before applying"].join(" · ") : "Start a scan to review files.";

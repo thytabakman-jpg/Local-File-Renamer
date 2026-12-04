@@ -1,6 +1,7 @@
 "use strict";
 
 let operationKey = "";
+let operationRequest;
 let operationJob = "";
 let moveFolders = [];
 let selectedFolder = "";
@@ -13,8 +14,14 @@ let verifiedCanRecycle = false;
 let skippedRecommendations = new Set();
 let recycleBatchRunning = false;
 
-el("retry-operation-results").onclick = () => {
+function resetOperationReview() {
+  operationRequest?.abort();
+  operationRequest = undefined;
   operationKey = "";
+}
+
+el("retry-operation-results").onclick = () => {
+  resetOperationReview();
   updateOperationReview(latest);
 };
 
@@ -30,7 +37,7 @@ async function updateOperationReview(state) {
   show("operation-pause", state.Busy && !state.Pausing && ["indexing", "starting", "files", "folders", "applying", "semantic-sort"].includes(state.Phase));
   show("operation-undo", moving && !state.Busy && state.UndoLeft > 0);
   if (state.Busy) {
-    operationKey = "";
+    resetOperationReview();
     show("retry-operation-results", false);
     show("move-results", false);
     show("duplicate-results", false);
@@ -39,7 +46,10 @@ async function updateOperationReview(state) {
   }
   const key = [state.Job, state.Revision, state.Phase].join(":");
   if (operationKey === key) return;
+  resetOperationReview();
   operationKey = key;
+  const request = new AbortController();
+  operationRequest = request;
   show("retry-operation-results", false);
   show("move-results", false);
   show("duplicate-results", false);
@@ -50,13 +60,14 @@ async function updateOperationReview(state) {
     skippedRecommendations.clear();
     el("duplicate-recycle-receipt").replaceChildren();
   }
+  const timeout = setTimeout(() => request.abort(), 5000);
   try {
     const response = await fetch("/api/scan-results?" + new URLSearchParams({ job: state.Job }), {
-      cache: "no-store", signal: AbortSignal.timeout(5000)
+      cache: "no-store", signal: request.signal
     });
     if (!response.ok) throw new Error((await response.text()).trim());
     const data = await response.json();
-    if (operationKey !== key || latest.Job !== state.Job) return;
+    if (operationRequest !== request || latest.Job !== state.Job) return;
     const summary = state.ApprovedWaiting ? state.ApprovedWaiting + " approved · waiting to apply. " : state.Phase === "paused" ? "Partial results from a paused scan. " : "";
     if (moving) {
       moveFolders = data.Folders || [];
@@ -83,11 +94,13 @@ async function updateOperationReview(state) {
     show("duplicate-results", !moving);
     if (!moving) selectDuplicateView(duplicateView);
   } catch (error) {
-    if (operationKey !== key) return;
+    if (operationRequest !== request || latest.Job !== state.Job) return;
     show("move-results", false);
     show("duplicate-results", false);
     el("operation-status").textContent = "Could not load scan results. " + error.message;
     show("retry-operation-results", true);
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
