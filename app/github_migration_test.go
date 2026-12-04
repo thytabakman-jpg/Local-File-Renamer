@@ -32,6 +32,8 @@ func TestGitHubMigrationArchiveAndPages(t *testing.T) {
 	if p["total"]!=251 || p["next_offset"]!=200 || len(p["rows"].([]any))!=100 { t.Fatalf("bad page: %+v",p) }
 	small,lists:=githubCompact(map[string]any{"preview":map[string]any{"approval":"exact","paths":map[string]any{"a":"b"}}})
 	if small["preview"].(map[string]any)["approval"]!="exact" || len(lists["preview.paths"])!=1 { t.Fatal("lost approval or paths") }
+	compact,fields:=githubCompact(map[string]any{"status":map[string]any{"phase":"BLOCKED","ambiguity":map[string]any{"path":"a","candidates":[]any{"b","c"}}}})
+	if compact["status"].(map[string]any)["phase"]!="BLOCKED" || len(fields["status.ambiguity.candidates"])!=2 {t.Fatal("lost nested status or ambiguity choices")}
 }
 func TestGitHubMigrationEngineProbe(t *testing.T) {
 	archive:=os.Getenv("MIGRATOR_ZIP")

@@ -165,16 +165,14 @@ func githubDetailRows(v any) []any {
 func githubCompact(result map[string]any) (map[string]any,map[string][]any) {
 	out:=map[string]any{}; details:=map[string][]any{}
 	for k,v:=range result {
-		if k=="preview" {
+		if k=="preview" || k=="status" || k=="evidence" || k=="ambiguity" {
 			if m,ok:=v.(map[string]any); ok {
 				small,lists:=githubCompact(m); out[k]=small
-				for key,rows:=range lists { details["preview."+key]=rows }
+				for key,rows:=range lists { details[k+"."+key]=rows }
 				continue
 			}
 		}
-		// Keep status/ambiguity and small evidence available as structured data;
-		// page all other maps and lists, including selected paths.
-		if k=="status" || k=="evidence" { out[k]=v; continue }
+		// Page large lists and maps, including ambiguity candidates and verification evidence.
 		if rows:=githubDetailRows(v); rows!=nil { details[k]=rows; out[k+"_count"]=len(rows) } else { out[k]=v }
 	}
 	return out,details

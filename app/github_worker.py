@@ -11,7 +11,7 @@ payload = json.load(sys.stdin)
 command = payload["command"]
 workspace = Path(payload["workspace"]).resolve()
 root = Path(payload["jobs"]).resolve()
-sys.path.insert(0, str(Path(payload["archive"]).resolve()) + "/GitHub Migrator")
+sys.path.insert(0, os.path.join(str(Path(payload["archive"]).resolve()), "GitHub Migrator"))
 job = None
 
 def atomic(name, value):
@@ -62,7 +62,7 @@ try:
         gh = shutil.which("gh")
         authenticated = bool(gh and subprocess.run(
             [gh,"auth","status","--hostname","github.com"], env=env,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=20
         ).returncode == 0)
         result = {"engine_version":"3.0","python_version":sys.version.split()[0],
                   "git_found":bool(shutil.which("git")),"gh_found":bool(gh),"github_authenticated":authenticated}
@@ -82,7 +82,7 @@ try:
             found.add(rel)
             parts = rel.split("/")
             found.update("/".join(parts[:i]) for i in range(1,len(parts)))
-        result = {"files": sorted(found)}
+        result = {"files": sorted(found), "browse_source":command["source"], "browse_branch":command.get("source_branch") or "main", "browse_base":command.get("source_base", "")}
     elif action == "prepare":
         need_authorization()
         req = Request(command["source"], command["destination"],
