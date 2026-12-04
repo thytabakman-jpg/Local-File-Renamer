@@ -57,3 +57,11 @@ func TestGitHubMigrationEngineProbe(t *testing.T) {
 	}
 	t.Fatal("probe did not finish")
 }
+
+func TestGitHubMigrationBridgeDispatch(t *testing.T) {
+ a:=&application{home:t.TempDir()}
+ v,e:=a.bridgeAction(bridgeCommand{Action:"github_migration",GitHub:&githubCommand{Action:"status"}})
+ if e!=nil {t.Fatal(e)}
+ if v==nil {t.Fatal("missing migration status")}
+ if _,e=a.bridgeAction(bridgeCommand{Action:"github_migration"});e==nil {t.Fatal("missing nested command admitted")}
+}

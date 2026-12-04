@@ -16,7 +16,7 @@
   }
   const value = name => $(name).value.trim();
   function fields() {
-    return {source:value("source"),destination:value("destination"),source_branch:value("source-branch")||"main",destination_branch:value("destination-branch")||"main",source_base:value("source-base"),destination_base:value("destination-base"),selections:value("selection").split(/\r?\n/).map(s=>s.trim()).filter(Boolean),disposition:value("disposition"),allow_history_index:$("history-index").checked};
+    return {source:value("source"),destination:value("destination"),source_branch:value("source-branch")||"main",destination_branch:value("destination-branch")||"main",source_base:$("source-base").value,destination_base:$("destination-base").value,selections:$("selection").value.split(/\r?\n/).filter(s=>s!==""),disposition:value("disposition"),allow_history_index:$("history-index").checked};
   }
   function browseMatches() {
     const f=fields(), r=state.result;
@@ -107,7 +107,7 @@
   $("jobs").onclick=()=>handle(()=>jobs(0));
   $("jobs-next").onclick=()=>handle(()=>jobs(jobOffset));
   $("inspect").onclick=()=>handle(async()=>{
-    const job=$("job-list").value || value("job-id");
+    const job=value("job-id") || $("job-list").value;
     render(await request("inspect",{job}));
   });
   async function details(offset) {

@@ -31,3 +31,10 @@ Run original v3 engine suite against exact archive, new Go tests including pinne
 ## Architect reassessment
 
 Contract-relative design compared three alternatives: full Go port, standalone duplicate app and narrow worker integration. The narrow worker keeps the tested history engine and its evidence boundaries, while removing duplicate launcher/installer/Work connection. File Sorter owns UI/transport/lifecycle, Migrator owns historical identity, projection, verification and Git transaction rules. The adapter alone translates requests and results; it cannot publish on its own. Scope and interaction tests target cross-layer failure (stale result pagination, changed browse selection, unapproved remote write, invalid archive, disconnect and shutdown). No canonical research-system goal mutation or claim of native Architect execution. Existing main and release are not changed until qualification. Added six authored files with distinct responsibilities; nine existing UI/bridge/build/documentation files receive surgical integration changes. No arbitrary migration history limit introduced by display pagination.
+
+## Local qualification evidence
+
+- Exact v3 archive: all 45 Python tests passed.
+- Isolated production Go worker, route and adapter tests: four tests passed, including real local Git transport fixtures exercising preparation, pause/resume, approval, historical-only file preservation, publication, retain-source finalization and reopening saved jobs. Transport fixtures are disposable; no user repository was migrated.
+- Full application Go build and native Windows qualification remain release gates. The local environment provides Go 1.23.2, while this project requires Go 1.27.4. The integration-specific harness is not a replacement for full-project qualification.
+- The production installer embeds the verified engine archive. Python 3.10+, Git and GitHub CLI remain prerequisites; no separate Migrator application installation is required.
