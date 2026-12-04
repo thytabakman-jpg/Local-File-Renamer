@@ -3,6 +3,17 @@
 let profiles;
 let scanProfile;
 let profileLoading = false;
+let profileWritePending = false;
+let queuedProfileLoad = null;
+let loadedProfile = "";
+
+function syncProfileControls() {
+  const unavailable = profileLoading || profileWritePending || !profiles || latest.Busy || latest.Closing || closing || closed;
+  el("save-profile").disabled = el("restore-profile").disabled = Boolean(unavailable);
+  el("profiles").disabled = Boolean(profileWritePending || latest.Closing || closing || closed);
+  el("profile-name").disabled = Boolean(unavailable);
+  for (const field of el("profile-fields").querySelectorAll("[data-setting]")) field.disabled = Boolean(unavailable);
+}
 const profileSections = {
   scope:"Scan scope", naming:"Naming preferences", evidence:"Evidence depth",
   ai:"Local AI", resources:"Computer resources", recovery:"Uncertainty and recovery",
@@ -126,30 +137,68 @@ function populateSettings(data, profile) {
 }
 
 async function loadSettings(profile = "", setScan = false) {
+  // Keep the newest requested form rather than discarding clicks while loading.
+  queuedProfileLoad = {profile, setScan: setScan || Boolean(queuedProfileLoad?.setScan)};
   if (profileLoading) return;
   profileLoading = true;
+  syncProfileControls();
   try {
-    const response = await fetch("/api/settings?" + new URLSearchParams({profile}), {cache:"no-store", signal:AbortSignal.timeout(5000)});
-    if (!response.ok) throw new Error((await response.text()).trim());
-    profiles = await response.json();
-    populateSettings(profiles, profile);
-    if (setScan) {
-      scanProfile = profiles;
-      resetScanOptions();
-      if (latest.Phase) render(latest);
+    while (queuedProfileLoad) {
+      const request = queuedProfileLoad;
+      queuedProfileLoad = null;
+      try {
+        // Active scan defaults and the profile being edited are separate authorities.
+        const read = async name => {
+          const response = await fetch("/api/settings?" + new URLSearchParams({profile:name}), {cache:"no-store", signal:AbortSignal.timeout(5000)});
+          if (!response.ok) throw new Error((await response.text()).trim());
+          return response.json();
+        };
+        if (request.setScan) {
+          const active = await read("");
+          scanProfile = active;
+          resetScanOptions();
+          if (latest.Phase) render(latest);
+          if (!request.profile && !queuedProfileLoad) {
+            populateSettings(active, "");
+            profiles = active;
+            loadedProfile = active.active;
+          }
+          if (!request.profile || queuedProfileLoad) continue;
+        }
+        const data = await read(request.profile);
+        if (queuedProfileLoad) continue;
+        populateSettings(data, request.profile);
+        profiles = data;
+        loadedProfile = request.profile || data.active;
+      } catch (err) {
+        if (!queuedProfileLoad) {
+          if (profiles) el("profiles").value = loadedProfile;
+          notice(err.message);
+        }
+      }
     }
-  } catch (err) {
-    notice(err.message);
-  } finally { profileLoading = false; }
+  } finally {
+    profileLoading = false;
+    syncProfileControls();
+  }
 }
 
 function bindSettingsControls() {
+  syncProfileControls();
   el("profiles").onchange = () => loadSettings(el("profiles").value);
   el("restore-profile").onclick = async () => {
-    if (profiles && await action("restore-profile", {profile:el("profiles").value, revision:profiles.revision})) await loadSettings("",true);
+    if (!profiles || el("restore-profile").disabled) return;
+    profileWritePending = true;
+    syncProfileControls();
+    try {
+      if (await action("restore-profile", {profile:loadedProfile, revision:profiles.revision})) await loadSettings("",true);
+    } finally {
+      profileWritePending = false;
+      syncProfileControls();
+    }
   };
   el("save-profile").onclick = async () => {
-    if (!profiles) return;
+    if (!profiles || el("save-profile").disabled) return;
     const settings = structuredClone(profiles.effective);
     try {
       for (const field of el("profile-fields").querySelectorAll("[data-setting]")) {
@@ -159,7 +208,14 @@ function bindSettingsControls() {
           key === "spelling" ? JSON.parse(field.value || "{}") : field.type === "checkbox" ? field.checked :
           field.type === "number" ? Number(field.value) : field.value;
       }
-      if (await action("save-profile", {profile:el("profile-name").value.trim(), revision:profiles.revision, settings, activate:true})) await loadSettings("",true);
+      const name = el("profile-name").value.trim();
+      profileWritePending = true;
+      syncProfileControls();
+      if (await action("save-profile", {profile:name, revision:profiles.revision, settings, activate:true})) await loadSettings("",true);
     } catch (err) {notice(err.message);}
+    finally {
+      profileWritePending = false;
+      syncProfileControls();
+    }
   };
 }

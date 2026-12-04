@@ -211,10 +211,21 @@ func (a *application) bridgeAction(cmd bridgeCommand) (any, error) {
 		}
 		a.mu.Unlock()
 	case "resume":
-		v := a.snapshot()
-		err = a.resumeWithFallback(v.Job, v.Partial, true)
+		err = a.resumeBridgeScan(cmd)
 	default:
 		err = errors.New("Unknown renamer command")
 	}
 	return response, err
+}
+
+func (a *application) resumeBridgeScan(cmd bridgeCommand) error {
+	if !cmd.Authorized || cmd.Job == "" || cmd.Revision == nil {
+		return errors.New("Resume requires authorization, the selected job ID and its current revision")
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.s == nil || a.v.Job != cmd.Job || a.s.planRevision != *cmd.Revision {
+		return errors.New("The selected run or its revision changed; read status again")
+	}
+	return a.resumeLocked(cmd.Job, a.v.Partial, true)
 }

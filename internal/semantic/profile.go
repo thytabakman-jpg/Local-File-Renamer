@@ -2,6 +2,7 @@
 package semantic
 
 import (
+	"math"
 	"sort"
 )
 
@@ -18,6 +19,30 @@ type FolderScore struct {
 	Score     float64
 	Members   int
 	Witnesses []string
+}
+
+// validVectors rejects malformed evidence at the package boundary. Dimension
+// is derived from the query so the package remains independent of any model.
+func validVectors(vectors []Vector, dimension int) bool {
+	if len(vectors) == 0 || dimension <= 0 {
+		return false
+	}
+	for _, vector := range vectors {
+		if len(vector) != dimension {
+			return false
+		}
+		nonzero := false
+		for _, value := range vector {
+			if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
+				return false
+			}
+			nonzero = nonzero || value != 0
+		}
+		if !nonzero {
+			return false
+		}
+	}
+	return true
 }
 
 // One file contributes at most one score. Multiple segments preserve distinct
@@ -46,6 +71,10 @@ func memberScore(query, member []Vector) float64 {
 // Pure computation: callers admit current evidence, normalize vectors and freeze
 // representative members. Never generates or authorizes a destination.
 func RankFolders(query Member, members []Member) []FolderScore {
+	if len(query.Vectors) == 0 || !validVectors(query.Vectors, len(query.Vectors[0])) {
+		return nil
+	}
+	dimension := len(query.Vectors[0])
 	type hit struct {
 		path  string
 		score float64
@@ -53,7 +82,7 @@ func RankFolders(query Member, members []Member) []FolderScore {
 	groups := map[string][]hit{}
 	seen := map[string]bool{}
 	for _, member := range members {
-		if member.FileID == "" || member.FileID == query.FileID || len(member.Vectors) == 0 {
+		if member.FileID == "" || member.FileID == query.FileID || !validVectors(member.Vectors, dimension) {
 			continue
 		}
 		key := member.Folder + "\x00" + member.FileID

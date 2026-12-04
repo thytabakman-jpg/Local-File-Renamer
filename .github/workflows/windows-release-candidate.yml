@@ -234,7 +234,15 @@ jobs:
           print('Previously passing cases not passing in candidate:',missing)
           assert results['baseline'] and not missing
           PY
-          for f in app/ui/*.js; do node --check "$f"; done
+          for f in app/ui/*.js tests/ui/*.js; do node --check "$f"; done
+      - name: Exercise profile settings in a real browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          chrome=$(command -v google-chrome || command -v chromium)
+          "$chrome" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --allow-file-access-from-files --virtual-time-budget=10000 --dump-dom "file://$PWD/tests/ui/settings.html" > "$RUNNER_TEMP/settings-browser.html"
+          cat "$RUNNER_TEMP/settings-browser.html"
+          grep -F '<pre id="result">PASS: settings interactions</pre>' "$RUNNER_TEMP/settings-browser.html"
 
   publish:
     name: Publish verified installer and retire redundant releases

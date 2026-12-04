@@ -438,7 +438,7 @@ function render(s) {
   const reports = hadWork && (!s.Busy || live || s.Phase === "reassessing");
   show("inspection-panel", reports);
   show("reassess-group", reports && !s.Busy && s.Done > 0);
-  el("save-profile").disabled = el("restore-profile").disabled = s.Busy;
+  syncProfileControls();
   const unknown = el("inspection-filter").value === "unknown";
   const newInspectionKey = reports && el("inspection-panel").open
     ? `${s.Job}:${s.Phase}:${s.Revision}:${s.Done}:${s.Renamed}:${s.Flagged}:${inspectionOffset}:${unknown}` : "";
