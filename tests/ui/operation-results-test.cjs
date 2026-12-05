@@ -76,3 +76,35 @@ test("reopening kept locations ignores a previous pagination reply", async () =>
   assert.equal(el("kept-location-next").visible, true);
   assert.equal(requests[0].signal?.aborted, true);
 });
+
+test("GitHub migration retains action failures and forbids replay of terminal source disposition", async () => {
+  const nodes = new Map(), requests = [];
+  const el = id => {
+    if (!nodes.has(id)) nodes.set(id, {value:"", options:[], selectedOptions:[], disabled:false,
+      replaceChildren(...children) { this.options=children; this.value=children[0]?.value || ""; }});
+    return nodes.get(id);
+  };
+  const context = {document:{getElementById:el},window:{},setInterval:()=>0,
+    Option:function(label,value){this.label=label;this.value=value;},confirm:()=>true,
+    fetch:async (_url,{body}) => {
+      const cmd=JSON.parse(body); requests.push(cmd.action);
+      if(cmd.action==="publish") return {ok:false,text:async()=>"Source refs changed; no write"};
+      return {ok:true,json:async()=>context.response};
+    }};
+  const ready={engine_ready:true,python_found:true,git_found:true,gh_found:true,active:false,job:"a",run:"r",
+    result:{preview:{approval:"token",selected_files:1,source:"owner/source",destination:"owner/dest",source_branch:"main",destination_branch:"main"},status:{phase:"READY"}},detail_fields:{}};
+  context.response=ready;
+  runInNewContext(readFileSync(new URL("../../app/ui/github.js", `file://${__filename}`),"utf8"),context);
+  await context.window.refreshGitHubMigration();
+  assert.equal(el("gm-publish").disabled,false);
+  await el("gm-publish").onclick();
+  assert.match(el("gm-error").textContent,/Source refs changed/);
+  await context.window.refreshGitHubMigration();
+  assert.match(el("gm-error").textContent,/Source refs changed/);
+  for (const phase of ["SOURCE_WRITE_PENDING","SOURCE_RECONCILIATION_REQUIRED","COMPLETE_MOVE","COMPLETE_COPY"]) {
+    context.response={...ready,result:{...ready.result,status:{phase}}};
+    await context.window.refreshGitHubMigration();
+    assert.equal(el("gm-publish").disabled,true,phase);
+    if(phase.startsWith("COMPLETE")) assert.equal(el("gm-finalize").disabled,true,phase);
+  }
+});

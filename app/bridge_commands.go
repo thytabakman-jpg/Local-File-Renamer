@@ -69,6 +69,12 @@ func bridgeSettingsAuthorized(cmd bridgeCommand) bool {
 }
 
 func (a *application) bridgeAction(cmd bridgeCommand) (any, error) {
+	if cmd.Action == "github_migration" {
+		if cmd.GitHub == nil {
+			return nil, errors.New("Provide a structured GitHub migration command")
+		}
+		return a.githubAction(*cmd.GitHub)
+	}
 	if !bridgeSettingsAuthorized(cmd) {
 		return nil, errors.New("Saving settings or rules requires explicit user authorization")
 	}

@@ -61,4 +61,4 @@ func bridgeToolList() []map[string]any {
 	}
 }
 
-var bridgeTools = bridgeToolList()
+var bridgeTools = append(bridgeToolList(), githubBridgeTool())
