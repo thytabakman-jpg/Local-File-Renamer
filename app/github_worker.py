@@ -1,4 +1,4 @@
-"""Narrow File Sorter adapter for the pinned GitHub Migrator v3 engine.
+"""Narrow File Sorter adapter for the pinned GitHub Migrator v3.1 engine.
 
 The application supplies paths to private workspaces and a structured command.
 There is no shell command argument, local-repository mode, or credential export.
@@ -64,7 +64,7 @@ try:
             [gh,"auth","status","--hostname","github.com"], env=env,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=20
         ).returncode == 0)
-        result = {"engine_version":"3.0","python_version":sys.version.split()[0],
+        result = {"engine_version":"3.1","python_version":sys.version.split()[0],
                   "git_found":bool(shutil.which("git")),"gh_found":bool(gh),"github_authenticated":authenticated}
     elif action == "browse":
         note("Reading source files from GitHub")

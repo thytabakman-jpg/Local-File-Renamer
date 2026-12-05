@@ -1,17 +1,18 @@
 // Single UI client of the same narrow controller exposed through MCP.
 (() => {
   const $ = id => document.getElementById("gm-" + id);
-  let state = {}, detailOffset = 0, jobOffset = 0, currentRun = "", waiting = false, choicePage = [];
+  let state = {}, detailOffset = 0, jobOffset = 0, currentRun = "", waiting = false, choicePage = [], interactionError = "";
   const text = (id,value) => { $(id).textContent = value == null ? "" : typeof value === "string" ? value : JSON.stringify(value,null,2); };
   async function request(action,fields={}) {
     const response = await fetch("/api/github-migration", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...fields})});
     if (!response.ok) throw new Error((await response.text()).trim());
     return response.json();
   }
-  async function handle(fn) {
+  async function handle(fn, clearError=true) {
     if (waiting) return;
     waiting = true;
-    try { await fn(); } catch (error) { text("error",error.message); }
+    if (clearError) interactionError="";
+    try { await fn(); } catch (error) { interactionError=error.message; text("error",interactionError); }
     finally { waiting=false; }
   }
   const value = name => $(name).value.trim();
@@ -25,10 +26,10 @@
   function render(next) {
     state=next;
     const preview=next.result?.preview || null;
-    text("requirements", "Engine: "+(next.engine_ready?"verified":"import v3 ZIP")+
+    text("requirements", "Engine: "+(next.engine_ready?"verified":"import v3.1 ZIP")+
       " · Python: "+(next.python_found?"found":"missing")+" · Git: "+(next.git_found?"found":"missing")+" · GitHub CLI: "+(next.gh_found?"found":"missing"));
     text("progress", [next.operation,next.active?"Running":"Idle",next.job,next.progress].filter(Boolean).join(" · "));
-    text("error",next.error || "");
+    text("error",interactionError || next.error || "");
     text("receipt",next.result || {});
     if (currentRun!==next.run) {
       currentRun=next.run; detailOffset=0;
@@ -51,8 +52,8 @@
     const ambiguity=next.result?.status?.ambiguity;
     $("resume").disabled ||= !next.job || !!preview || !!ambiguity || !["BLOCKED","PAUSED","PREPARING","NO_RECORD"].includes(phase);
     $("resolve").disabled ||= !next.job || !ambiguity;
-    $("publish").disabled ||= !preview?.approval || !next.job;
-    $("finalize").disabled ||= !preview?.approval || !next.job || !["DESTINATION_VERIFIED_SOURCE_PENDING","COPY_VERIFIED_WEB_HISTORY_PENDING","SOURCE_WRITE_PENDING","SOURCE_RECONCILIATION_REQUIRED","COMPLETE_COPY","COMPLETE_MOVE"].includes(phase);
+    $("publish").disabled ||= !preview?.approval || !next.job || !["READY","PUBLISH_PENDING","DESTINATION_VERIFIED_SOURCE_PENDING","COPY_VERIFIED_WEB_HISTORY_PENDING"].includes(phase);
+    $("finalize").disabled ||= !preview?.approval || !next.job || !["DESTINATION_VERIFIED_SOURCE_PENDING","COPY_VERIFIED_WEB_HISTORY_PENDING","SOURCE_WRITE_PENDING","SOURCE_RECONCILIATION_REQUIRED"].includes(phase);
     $("pause").disabled=!next.active || !["prepare","resume","resolve"].includes(next.operation);
     $("details").disabled=busy || !choices.length;
     $("detail-next").disabled=busy || !detailOffset;
@@ -67,10 +68,10 @@
     } else $("choice").replaceChildren();
   }
   async function refresh() { render(await request("status")); }
-  window.refreshGitHubMigration = () => handle(refresh);
-  setInterval(() => { if (!$("view").hidden && !waiting) handle(refresh); },1500);
+  window.refreshGitHubMigration = () => handle(refresh,false);
+  setInterval(() => { if (!$("view").hidden && !waiting) handle(refresh,false); },1500);
   $("import").onclick=()=>handle(async()=>{
-    const file=$("archive").files[0]; if (!file) throw new Error("Choose GitHub Migrator v3.zip");
+    const file=$("archive").files[0]; if (!file) throw new Error("Choose GitHub Migrator v3.1.zip");
     const response=await fetch("/api/github-engine",{method:"POST",body:file});
     if (!response.ok) throw new Error((await response.text()).trim());
     await refresh();
@@ -91,7 +92,7 @@
   });
   $("publish").onclick=()=>handle(async()=>{
     const p=state.result?.preview;
-    if (p?.approval && confirm("Publish the reviewed "+p.selected_files+" files and their history to "+p.destination+"? Confirm destination collaborator access. Source remains untouched."))
+    if (p?.approval && confirm("Publish saved job "+state.job+" ("+p.selected_files+" files and their history) from "+p.source+" @ "+p.source_branch+" / "+(p.source_base||"root")+" to "+p.destination+" @ "+p.destination_branch+" / "+(p.destination_base||"root")+"? Confirm the exact preview, paths, history exceptions and destination collaborator access. Source remains untouched."))
       render(await request("publish",{job:state.job,approval:p.approval,authorized:true}));
   });
   $("finalize").onclick=()=>handle(async()=>{
@@ -117,10 +118,10 @@
     text("detail-rows",page.rows);
     detailOffset=page.next_offset; $("detail-next").disabled=!detailOffset;
     if (field==="files") {
-      $("browse-paths").replaceChildren(...page.rows.map(v=>new Option(v,v)));
+      $("browse-paths").replaceChildren(...page.rows.filter(v=>typeof v==="string").map(v=>new Option(v,v)));
       $("browse-use").disabled=!browseMatches();
     }
-    if (field==="status.ambiguity.candidates") { choicePage=page.rows; render(state); }
+    if (field==="status.ambiguity.candidates") { choicePage=page.rows.filter(v=>typeof v==="string"); render(state); }
   }
   $("details").onclick=()=>handle(()=>details(0));
   $("detail-next").onclick=()=>handle(()=>details(detailOffset));

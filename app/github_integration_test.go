@@ -24,7 +24,7 @@ func TestGitHubMigrationLoopbackLifecycle(t *testing.T) {
 	}
 	archive := os.Getenv("MIGRATOR_ZIP")
 	if archive == "" {
-		archive = filepath.Join("..", "packaging", "github-migrator-v3.zip")
+		archive = filepath.Join("..", "packaging", "github-migrator-v3.1.zip")
 	}
 	data, err := os.ReadFile(archive)
 	if err != nil {
@@ -279,6 +279,12 @@ sys.exit(3)
 	if run(source, "rev-parse", "HEAD") != oldSource {
 		t.Fatal("retain changed source")
 	}
+	api(githubCommand{Action: "publish", Job: job, Approval: token, Authorized: true})
+	replayed := must(wait())
+	if replayed["phase"] != "COMPLETE_COPY" || replayed["status"].(map[string]any)["history_access_confirmed_by_user"] != true {
+		t.Fatalf("publication replay regressed completed history confirmation: %+v", replayed)
+	}
+
 	// A new service can discover and inspect the same durable job after restart.
 	var restarted githubMigrationService
 	listing, e := restarted.action(a.home, githubCommand{Action: "jobs"})

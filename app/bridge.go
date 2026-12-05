@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"io"
 	"localrenamer/internal/version"
 	"net/http"
 	"os"
@@ -13,7 +14,7 @@ import (
 const bridgeURL = "http://127.0.0.1:39173/api/bridge"
 
 type bridgeCommand struct {
-	GitHub *githubCommand `json:"github,omitempty"`
+	GitHub        *githubCommand             `json:"github,omitempty"`
 	Test          *testPlan                  `json:"test_plan,omitempty"`
 	Action        string                     `json:"action"`
 	Operation     scanOperation              `json:"operation,omitempty"`
@@ -107,8 +108,14 @@ func (a *application) bridge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var cmd bridgeCommand
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&cmd) != nil {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10))
+	if decoder.Decode(&cmd) != nil {
 		http.Error(w, "Invalid renamer command", 400)
+		return
+	}
+	var extra any
+	if decoder.Decode(&extra) != io.EOF {
+		http.Error(w, "Invalid extra renamer JSON", 400)
 		return
 	}
 	response, err := a.bridgeAction(cmd)

@@ -80,7 +80,7 @@ obtain_engine() {
 }
 
 assemble_payload() {
- python3 - "$archive" "$work/LocalFileRenamer.exe" "$work/LocalFileRenamer-MCP.exe" "${MIGRATOR_ZIP:-$PWD/packaging/github-migrator-v3.zip}" <<'PY'
+ python3 - "$archive" "$work/LocalFileRenamer.exe" "$work/LocalFileRenamer-MCP.exe" "${MIGRATOR_ZIP:-$PWD/packaging/github-migrator-v3.1.zip}" <<'PY'
 import hashlib
 import sys
 import zipfile
@@ -105,9 +105,9 @@ with zipfile.ZipFile(archive) as upstream, zipfile.ZipFile("installer/payload.zi
     setup.write(launcher, launcher.name)
     if migrator is not None:
         data = migrator.read_bytes()
-        if len(data) != 54635 or hashlib.sha256(data).hexdigest() != "121198f92f20fb2a801f8882e6922977f05c9f552c8a9a5a704cf15018c3ba4f":
-            raise SystemExit("GitHub Migrator v3 archive identity mismatch.")
-        setup.writestr("github-migrator-v3.zip", data)
+        if len(data) != 166997 or hashlib.sha256(data).hexdigest() != "88304cd28f7e1407ec98a19135f7126b2f9350092ce272751ee93608fd75cd0a":
+            raise SystemExit("GitHub Migrator v3.1 archive identity mismatch.")
+        setup.writestr("github-migrator-v3.1.zip", data)
     setup.write("LICENSE")
     setup.write("README.md")
     for path in sorted(Path("licenses").iterdir()):

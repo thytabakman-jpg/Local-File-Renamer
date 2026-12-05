@@ -12,7 +12,7 @@ Local File Renamer for Windows x64 proposes filename changes and file moves, and
 
 ## GitHub migration (integration candidate)
 
-The GitHub tab uses the independently qualified GitHub Migrator v3 engine through the same Local File Renamer application and MCP bridge. Preparation is read-only, publication requires the exact reviewed plan, and source disposition is separately approved after history access is confirmed. The installer bundles the exact pinned v3 engine by default. Manual verified import is available for recovery. Python 3.10+, Git and GitHub CLI are prerequisites. See [GitHub migration integration](GitHub%20Migration%20Integration%20v1.md) for the workflow, architecture, MCP action contract and remaining qualification gates. This feature branch is not a qualified Windows release.
+The GitHub tab uses the independently qualified GitHub Migrator v3.1 engine through the same Local File Renamer application and MCP bridge. Preparation is read-only, publication requires the exact reviewed plan, and source disposition is separately approved after history access is confirmed. The installer bundles the exact pinned v3.1 engine by default. Manual verified import is available for recovery. Python 3.10+, Git and GitHub CLI are prerequisites. See [GitHub migration integration](GitHub%20Migration%20Integration%20v1.md) for the workflow, architecture, MCP action contract and remaining qualification gates. This feature branch is not a qualified Windows release.
 
 ## Scan and review
 
