@@ -25,7 +25,7 @@ function selectView(view) {
     resetRecommendations("");
     closeInlineName();
   }
-  for (const name of ["scan", "review", "history", "settings", "chat"]) show(name + "-view", name === view);
+  for (const name of ["scan", "review", "history", "settings", "chat", "gm"]) show(name + "-view", name === view);
   for (const button of document.querySelectorAll("[data-view]")) button.setAttribute("aria-pressed", String(button.dataset.view === view));
   if (view === "chat") {
     const folder = el("folder").value.trim();
@@ -34,6 +34,7 @@ function selectView(view) {
   }
   if (view === "review") updateReview(latest);
   if (view === "history") refreshTestHistory();
+  if (view === "gm" && typeof refreshGitHubMigration === "function") refreshGitHubMigration();
 }
 
 function leaf(path) { return path?.split(/[\\/]/).at(-1) || ""; }
