@@ -37,6 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 -m unittest discover -s app -p "test_github_link_audit.py"
           python3 -m zipfile -e packaging/github-migrator-v3.1.zip "$RUNNER_TEMP/migrator-tests"
           cd "$RUNNER_TEMP/migrator-tests/GitHub Migrator"
           python3 -m unittest discover -s tests

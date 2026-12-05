@@ -28,6 +28,9 @@ const githubEngineSize = 166997
 
 //go:embed github_worker.py
 var githubWorker string
+
+//go:embed github_link_audit.py
+var githubLinkAudit string
 var githubJobID = regexp.MustCompile("^[0-9a-f]{32}$")
 var githubDigest = regexp.MustCompile("^[0-9a-f]{64}$")
 
@@ -277,7 +280,7 @@ func githubCompact(result map[string]any) (map[string]any, map[string][]any) {
 	out := map[string]any{}
 	details := map[string][]any{}
 	for k, v := range result {
-		if k == "preview" || k == "status" || k == "evidence" || k == "ambiguity" {
+		if k == "preview" || k == "status" || k == "evidence" || k == "ambiguity" || k == "link_audit" {
 			if m, ok := v.(map[string]any); ok {
 				small, lists := githubCompact(m)
 				out[k] = small
@@ -376,6 +379,10 @@ func (s *githubMigrationService) action(home string, c githubCommand) (any, erro
 	}
 	archive := filepath.Join(dir, githubEngineName)
 	if e = os.WriteFile(archive, data, 0600); e != nil {
+		os.RemoveAll(dir)
+		return nil, e
+	}
+	if e = os.WriteFile(filepath.Join(dir, "github_link_audit.py"), []byte(githubLinkAudit), 0600); e != nil {
 		os.RemoveAll(dir)
 		return nil, e
 	}
