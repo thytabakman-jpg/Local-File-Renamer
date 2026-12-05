@@ -150,6 +150,10 @@ func githubPython() (string, []string, error) {
 		if e != nil || !filepath.IsAbs(p) {
 			continue
 		}
+		// Windows Store execution aliases are not installed Python runtimes.
+		if runtime.GOOS == "windows" && strings.Contains(strings.ToLower(filepath.ToSlash(p)), "/microsoft/windowsapps/") {
+			continue
+		}
 		if name == "py.exe" {
 			return p, []string{"-3"}, nil
 		}
@@ -398,10 +402,10 @@ func (s *githubMigrationService) action(home string, c githubCommand) (any, erro
 	s.lastError = ""
 	s.result = nil
 	s.details = nil
-	go s.finish(cmd, dir)
+	go s.finish(cmd, dir, c.Action)
 	return s.statusLocked(home), nil
 }
-func (s *githubMigrationService) finish(cmd *exec.Cmd, dir string) {
+func (s *githubMigrationService) finish(cmd *exec.Cmd, dir, action string) {
 	err := cmd.Wait()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -423,11 +427,43 @@ func (s *githubMigrationService) finish(cmd *exec.Cmd, dir string) {
 			s.lastError = "Worker exited unsuccessfully; inspect the saved job before retrying"
 		}
 	}
+	// Keep a durable local result independently of the transient worker directory.
+	// The receipt is private application data, not a public repository artifact.
+	if e := githubSaveReceipt(filepath.Dir(dir), filepath.Base(dir), action, s.job, receipt.Result, s.lastError); e != nil {
+		s.lastError = strings.TrimSpace(s.lastError + " Receipt persistence failed: " + e.Error())
+	} else {
+		os.RemoveAll(dir)
+	}
 	s.dir = ""
-	os.RemoveAll(dir)
 	close(s.done)
 	s.done = nil
 }
+// githubSaveReceipt writes one immutable operation receipt before discarding its worker workspace.
+func githubSaveReceipt(root, run, action, job string, result map[string]any, failure string) error {
+	if !strings.HasPrefix(run, "worker-") || filepath.Base(run) != run {
+		return errors.New("Invalid receipt run identity")
+	}
+	dir := filepath.Join(root, "receipts")
+	if e := os.MkdirAll(dir, 0700); e != nil {
+		return e
+	}
+	data, e := json.MarshalIndent(map[string]any{"run": run, "operation": action, "job": job, "result": result, "error": failure}, "", "  ")
+	if e != nil {
+		return e
+	}
+	f, e := os.CreateTemp(dir, ".receipt-")
+	if e != nil {
+		return e
+	}
+	defer os.Remove(f.Name())
+	_, e = f.Write(data)
+	e = errors.Join(e, f.Sync(), f.Close())
+	if e != nil {
+		return e
+	}
+	return os.Rename(f.Name(), filepath.Join(dir, run+".json"))
+}
+
 func (s *githubMigrationService) pauseLocked() error {
 	if s.done == nil || (s.operation != "prepare" && s.operation != "resume" && s.operation != "resolve") {
 		return errors.New("Only active preparation can pause; publication must reconcile to a durable result")

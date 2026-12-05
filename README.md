@@ -1,6 +1,6 @@
-# Local File Renamer 4.15
+# Local File Renamer 4.16 (candidate)
 
-The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.15 adds GitHub repository migration with the existing MCP connection. Version 4.14 prioritizes the selected Markdown file in bounded reference review and clarifies consolidation and experiment ownership. Version 4.13 adds a literal-transfer consolidation preview, broader reference review, and controlled AI model comparison and escalation experiments. Version 4.12 keeps the move review’s unchanged-files list on the page last requested. Version 4.11 keeps move and duplicate review results tied to the current request when switching runs. Version 4.10 validates semantic scoring inputs, serializes profile requests, makes MCP resume run- and revision-specific, and adds browser interaction and lifecycle regression checks. Version 4.9 isolates pure semantic scoring, groups operation lifecycle state, separates frontend settings, and aligns persistent MCP settings authorization. Version 4.8 consolidated evidence-cache admission and shared semantic processing, and preserved sampled media evidence for saved-run search. The latest qualified Windows x64 installer is available from the release link below.
+The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.16 is the integrated GitHub migration candidate. Version 4.15 introduces shared operation lifecycle controls and separates pure naming, document relationship, semantic review and settings validation logic into dedicated packages. Version 4.14 prioritizes the selected Markdown file in bounded reference review and clarifies consolidation and experiment ownership. Version 4.13 adds a literal-transfer consolidation preview, broader reference review, and controlled AI model comparison and escalation experiments. Version 4.12 keeps the move review’s unchanged-files list on the page last requested. Version 4.11 keeps move and duplicate review results tied to the current request when switching runs. Version 4.10 validates semantic scoring inputs, serializes profile requests, makes MCP resume run- and revision-specific, and adds browser interaction and lifecycle regression checks. Version 4.9 isolates pure semantic scoring, groups operation lifecycle state, separates frontend settings, and aligns persistent MCP settings authorization. Version 4.8 consolidated evidence-cache admission and shared semantic processing, and preserved sampled media evidence for saved-run search. The latest qualified Windows x64 installer is available from the release link below.
 
 **Download:** [Latest Windows Setup (.exe)](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest/download/LocalFileRenamer-Setup.exe). The [latest release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) is the sole authoritative distribution location.
 
@@ -9,6 +9,18 @@ The application provides local file naming, folder organisation, duplicate revie
 **Repository ownership:** This dedicated repository is the authoritative source, build procedure, navigation guide and release location. A source tree in `Reaserch`, an installer in a ChatGPT conversation or Library, and a local download are not independent authorities. Match the source commit, version and SHA-256 checksum before distributing a binary.
 
 Local File Renamer for Windows x64 proposes filename changes and file moves, and checks for duplicates. Setup installs for the current user and adds a Start menu shortcut. The launcher opens the app at `http://127.0.0.1:39173/`.
+
+## Quick navigation
+
+- [GitHub migration](#github-migration-integration-candidate)
+- [Scan and review](#scan-and-review)
+- [Review a scan](#review-a-scan)
+- [ChatGPT Work connection](#chatgpt-work-connection)
+- [Local chat](#local-chat)
+- [Local tests](#local-tests)
+- [Settings, profiles, and comparison](#settings-profiles-and-comparison)
+- [Architecture and development guide](#architecture-and-development-guide)
+- [Build](#build)
 
 ## GitHub migration (integration candidate)
 
@@ -173,20 +185,20 @@ The startup entry point, HTTP transport, read routes and action adapter have sep
 
 ### File ownership map
 
-Use this map before changing functionality. Locate the operational owner first; keep interface adapters small and do not duplicate domain rules merely to expose another command. The Go files in `app/` share a package, so most ownership boundaries remain conventions; pure semantic folder scoring now has a compiler-enforced dependency boundary in `internal/semantic`. Keep the transaction, journal and revision gates together until their dependencies can be separated without changing recovery semantics.
+Use this map before changing functionality. Locate the operational owner first; keep interface adapters small and do not duplicate domain rules merely to expose another command. The Go files in `app/` share a package, so most ownership boundaries remain conventions; pure semantic folder scoring and review arbitration have a compiler-enforced dependency boundary in `internal/semantic`; pure text relationship measures live in `internal/relationship`, string-level naming transformations in `internal/naming`, and generic declared-field validation in `internal/settings`. Keep the transaction, journal and revision gates together until their dependencies can be separated without changing recovery semantics.
 
 | Responsibility | Authoritative implementation locations |
 | --- | --- |
 | Application construction, lifecycle, scan orchestration and shared view | `app.go` (application state and construction), `operation_lifecycle.go` (operation state, cancellation and lifecycle), `scan_runner.go` (scan execution), `session_view.go` (view projection) |
 | Scan configuration, scope, inventory and start/resume | `scan_setup.go`; `scan_operations.go` owns operation result queries and duplicate scanning |
 | Evidence preparation, OCR, model assessment and final decision | `evidence_prepare.go` (preparation and prefetch), `worker.go` (inspection and final decision), `proposal_build.go` (proposal records and persistence handoff), `extract.go`, `ocr*.go`, `media*.go`, `scan_model.go`, `model.go`, `cache.go`, `online.go` |
-| Classification, filename rules and document-specific naming | `classification.go`, `naming.go`, `rules.go`, `title_style.go`, `article_front_matter.go`, `image_names.go`, `versions.go` |
+| Classification, filename rules and document-specific naming | `classification.go`, `naming.go`, `rules.go`, `title_style.go`, `article_front_matter.go`, `image_names.go`, `versions.go`; `../internal/naming/title.go` owns pure title conversion and course-code extraction; application files retain product policy and evidence decisions |
 | Apply rename selections, revision checks and locking | `apply_all.go`; correction/reassessment and undo entry points in `control.go` |
 | Move assessment, destination validation and execution planning | `move_assessment.go`, `move_batch.go`, `sorting.go` |
 | Duplicate assessment, equivalence and recycling approvals | `scan_operations.go`, `duplicate_equivalence.go`, `duplicate_review.go`, `duplicate_batch.go` |
 | Journal validation, durable state transitions, conflict checks and recovery | `journal.go` (storage), `journal_types.go` (schema), `journal_validation.go`, `journal_projection.go`, `filesystem_guards.go`, `rename_transaction.go`, `metadata_journal.go`, `integrity.go`; metadata evidence/repair in `metadata.go` |
 | Review queries and previews; diagnostics, export and completion | `review_preview.go`, `flagged_review.go`, `diagnostics.go`, `completion.go` |
-| Profiles, resource settings and permissions | `settings.go`, `rules.go` |
+| Profiles, resource settings and permissions | `settings.go`, `rules.go` own product schema, validation of cross-field and naming constraints, persistence and permission policy; `../internal/settings/fields.go` owns generic declared-field validation |
 | Browser HTTP interface and presentation | `http_server.go`, `http_read_routes.go`, `http_actions.go`, `desktop.go`; `main.go` owns startup; `ui/index.html`, `ui/app.js`, `ui/settings.js` (profile and cache presentation), `ui/operations.js`, `ui/review.js`, `ui/preview.js`, `ui/chat.js`, `ui/console.js`, `ui/style.css` |
 | ChatGPT Work/MCP interface | `bridge.go` (HTTP admission), `bridge_commands.go` (commands), `bridge_tools.go` (tool definitions), `bridge_mcp.go` (STDIO transport), `bridge_results.go` (queries); stable launcher in `../launcher/`, `../internal/mcplaunch/` |
 | Local chat | `local_chat.go` (turn coordination), `local_chat_planning.go`, `local_chat_model.go`, `local_chat_actions.go`, `local_chat_approval.go`, `local_chat_controls.go` (settings and scan setup), `local_chat_results.go`, `local_chat_online.go` |
@@ -197,12 +209,12 @@ Use this map before changing functionality. Locate the operational owner first; 
 | Pure folder-profile scoring | `../internal/semantic/profile.go`; `folder_profile.go` adapts the package to existing application types |
 | Semantic evidence, model task admission and review refinement | `semantic_evidence.go`, `semantic_task.go`, `semantic_experiment.go`, `semantic_sort.go`; HTTP, chat and MCP adapters share the same domain operation |
 | Literal consolidation preview (read-only) | `consolidation.go`; byte preservation and stale-source regression coverage in `consolidation_test.go` |
-| Advisory document relationship and reference analysis | `document_relationship.go`, `file_references.go`; duplicate comparison in `duplicate_review.go` |
-| Folder evidence arbitration | `folder_arbitration.go` |
+| Advisory document relationship and reference analysis | `../internal/relationship/relationship.go` owns pure wording and structure measures; `document_relationship.go` owns filename/version interpretation and review text; `file_references.go` owns bounded reference discovery; duplicate comparison in `duplicate_review.go` |
+| Folder evidence arbitration | `../internal/semantic/review.go` owns the pure decision; `folder_arbitration.go` supplies application path equivalence and lexical evidence, and formats deferral summaries |
 | Controlled experiments and reports | `test_plan.go`, `test_runner.go`, `test_report.go`, `test_chat.go`; model comparison regression coverage in `test_chat_test.go` |
 | Platform-specific implementation and Windows distribution | `platform_*.go`, `ocr_*.go`, `../installer/`, `../build-windows.sh` |
 
-Paths in the table are relative to `app/` unless stated otherwise. Keep authorization specific to each interface, but route accepted requests through the same domain methods. Never bypass revision checks, lock ownership, root and fingerprint validation, the journal, explicit duplicate approval, or preview-only permissions. Preserve journal formats, command names, response shapes and saved-run compatibility when refactoring. Avoid changing naming policy, error recovery or filesystem effects in a purely structural commit. Prefer existing files and small coherent functions; add an abstraction only when it eliminates a demonstrated ownership or dependency problem.
+Paths in the table are relative to `app/` unless stated otherwise. Keep authorization specific to each interface, but route accepted requests through the same domain methods. MCP and local chat share the scan-specific `pauseScan` lifecycle contract without calling one another's transport handlers; the browser retains its wider general pause contract. The inspected adapters already share `correct`, `changeLocation`, `reassess`, `startSemanticSort` and `undoJobRevision` for accepted operations. Never bypass revision checks, lock ownership, root and fingerprint validation, the journal, explicit duplicate approval, or preview-only permissions. Preserve journal formats, command names, response shapes and saved-run compatibility when refactoring. Avoid changing naming policy, error recovery or filesystem effects in a purely structural commit. Prefer existing files and small coherent functions; add an abstraction only when it eliminates a demonstrated ownership or dependency problem.
 
 Semantic evidence admission, representative sampling, vector validation and shared embedding orchestration belong to `semantic_evidence.go`. The embedding provider/cache and pure folder scorer serve both individual comparison and Sorter refinement. Only kept-location rows anchor Sorter profiles; unresolved and proposed moves do not. All new suggestions use the existing journal and review gate. Scoring is not deletion authority. Test empty and mixed-topic folders, exact-copy bias, stale evidence, cancelled batches, missing models and constrained hardware before release.
 

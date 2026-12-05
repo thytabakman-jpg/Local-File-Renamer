@@ -150,3 +150,22 @@ func TestGitHubMigrationByteBoundedDetails(t *testing.T) {
 		t.Fatal("oversized status reason was not paged")
 	}
 }
+
+func TestGitHubMigrationDurableReceipt(t *testing.T) {
+	root := t.TempDir()
+	run := "worker-123"
+	result := map[string]any{"paths": []string{"a.md", "b.md"}}
+	if e := githubSaveReceipt(root, run, "prepare", "job", result, "blocked"); e != nil {
+		t.Fatal(e)
+	}
+	var receipt map[string]any
+	if e := githubReadJSON(filepath.Join(root, "receipts", run+".json"), &receipt); e != nil {
+		t.Fatal(e)
+	}
+	if receipt["operation"] != "prepare" || receipt["error"] != "blocked" || len(receipt["result"].(map[string]any)["paths"].([]any)) != 2 {
+		t.Fatalf("incomplete receipt: %+v", receipt)
+	}
+	if e := githubSaveReceipt(root, "worker-../../escape", "prepare", "", nil, ""); e == nil {
+		t.Fatal("unsafe receipt identity admitted")
+	}
+}
