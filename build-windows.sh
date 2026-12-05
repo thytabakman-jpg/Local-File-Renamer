@@ -105,7 +105,7 @@ with zipfile.ZipFile(archive) as upstream, zipfile.ZipFile("installer/payload.zi
     setup.write(launcher, launcher.name)
     if migrator is not None:
         data = migrator.read_bytes()
-        if len(data) != 185217 or hashlib.sha256(data).hexdigest() != "0e1b839ec29b94200048f2258580e755a3dc45ac05c6816c6f164575597dbfe7":
+        if len(data) != 186709 or hashlib.sha256(data).hexdigest() != "5946742ac1179b79f61bf2f82fe700d5c9d5788b1a2322ac3699b9c4dfb51f62":
             raise SystemExit("GitHub Migrator v3.2 archive identity mismatch.")
         setup.writestr("github-migrator-v3.2.zip", data)
     setup.write("LICENSE")

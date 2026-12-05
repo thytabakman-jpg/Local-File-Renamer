@@ -4,6 +4,7 @@ package main
 // The engine is the exact qualified v3 archive. No user-supplied command is executed.
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
@@ -19,12 +20,13 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 )
 
 const githubEngineName = "github-migrator-v3.2.zip"
-const githubEngineSHA = "0e1b839ec29b94200048f2258580e755a3dc45ac05c6816c6f164575597dbfe7"
-const githubEngineSize = 185217
+const githubEngineSHA = "5946742ac1179b79f61bf2f82fe700d5c9d5788b1a2322ac3699b9c4dfb51f62"
+const githubEngineSize = 186709
 
 //go:embed github_worker.py
 var githubWorker string
@@ -154,11 +156,12 @@ func githubInstallArchive(home string, data []byte) error {
 	return os.Rename(f.Name(), target)
 }
 
-func githubPython() (string, []string, error) {
+func githubPythonCandidates() []struct { path string; args []string } {
 	names := []string{"python3", "python"}
 	if runtime.GOOS == "windows" {
 		names = []string{"py.exe", "python.exe"}
 	}
+	candidates := []struct { path string; args []string }{}
 	for _, name := range names {
 		p, e := exec.LookPath(name)
 		if e != nil || !filepath.IsAbs(p) {
@@ -168,12 +171,22 @@ func githubPython() (string, []string, error) {
 		if runtime.GOOS == "windows" && strings.Contains(strings.ToLower(filepath.ToSlash(p)), "/microsoft/windowsapps/") {
 			continue
 		}
-		if name == "py.exe" {
-			return p, []string{"-3"}, nil
-		}
-		return p, nil, nil
+		var args []string
+		if name == "py.exe" { args = []string{"-3"} }
+		candidates = append(candidates, struct { path string; args []string }{p,args})
 	}
-	return "", nil, errors.New("Install Python 3.10 or newer; reopen File Sorter after updating PATH")
+	return candidates
+}
+
+func githubPython() (string, []string, error) {
+	for _, candidate := range githubPythonCandidates() {
+		ctx,cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		args := append(append([]string{},candidate.args...), "-I", "-B", "-c", "import sys; print('FileSorterPythonOK' if sys.version_info >= (3, 10) else 'unsupported')")
+		out,e := exec.CommandContext(ctx,candidate.path,args...).Output()
+		cancel()
+		if e==nil && strings.TrimSpace(string(out))=="FileSorterPythonOK" { return candidate.path,candidate.args,nil }
+	}
+	return "", nil, errors.New("No executable Python 3.10+ runtime passed the probe. Install official Python or repair its launcher; reopen File Sorter.")
 }
 
 type githubProgress struct {
@@ -317,14 +330,14 @@ func githubCompact(result map[string]any) (map[string]any, map[string][]any) {
 func (s *githubMigrationService) statusLocked(home string) map[string]any {
 	s.progressLocked()
 	_, engineErr := githubReadArchive(home)
-	_, _, pyErr := githubPython()
+	pythonFound := len(githubPythonCandidates()) > 0
 	_, gitErr := exec.LookPath("git")
 	_, ghErr := exec.LookPath("gh")
 	counts := map[string]int{}
 	for k, v := range s.details {
 		counts[k] = len(v)
 	}
-	return map[string]any{"engine_ready": engineErr == nil, "python_found": pyErr == nil, "git_found": gitErr == nil, "gh_found": ghErr == nil, "active": s.done != nil, "closing": s.closing, "run": s.run, "operation": s.operation, "job": s.job, "progress": s.message, "error": s.lastError, "result": s.result, "detail_fields": counts}
+	return map[string]any{"engine_ready": engineErr == nil, "python_found": pythonFound, "git_found": gitErr == nil, "gh_found": ghErr == nil, "active": s.done != nil, "closing": s.closing, "run": s.run, "operation": s.operation, "job": s.job, "progress": s.message, "error": s.lastError, "result": s.result, "detail_fields": counts}
 }
 
 func (s *githubMigrationService) action(home string, c githubCommand) (any, error) {
@@ -505,7 +518,16 @@ func githubSaveReceipt(root, run, action, job string, result map[string]any, fai
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return e
 	}
-	data, e := json.MarshalIndent(map[string]any{"run": run, "operation": action, "job": job, "result": result, "error": failure}, "", "  ")
+	summary := "Operation: "+action+"; run: "+run
+	if job!="" { summary += "; saved job: "+job }
+	if status,ok:=result["status"].(map[string]any);ok {
+		if phase,ok:=status["phase"].(string);ok { summary += "; phase: "+phase }
+	}
+	if preview,ok:=result["preview"].(map[string]any);ok {
+		summary += fmt.Sprintf("; selected files: %v; history mode: %v", preview["selected_files"],preview["history_mode"])
+	}
+	if failure!="" { summary += "; stopped: "+failure } else { summary += "; no worker error reported (see verification evidence)" }
+	data, e := json.MarshalIndent(map[string]any{"run": run, "operation": action, "job": job, "summary": summary, "result": result, "error": failure}, "", "  ")
 	if e != nil {
 		return e
 	}

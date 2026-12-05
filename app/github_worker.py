@@ -63,6 +63,45 @@ def link_report(job):
         source.close()
         destination.close()
 
+def backup_copies(job, approval):
+    """Retain verified copies outside the job without replacing unrelated files."""
+    from migrator import journal, repository
+    plan, token = journal.read_plan(job)
+    if token != approval:
+        raise ValueError("Backup copies require the approved plan digest")
+    parent = root.parent.parent / "Migration Backups"
+    parent.mkdir(mode=0o700, exist_ok=True)
+    if parent.is_symlink() or parent.resolve().parent != root.parent.parent.resolve():
+        raise ValueError("Backup directory is not in the application data directory")
+    target = parent / job.name
+    target.mkdir(mode=0o700, exist_ok=True)
+    if target.is_symlink() or target.resolve().parent != parent.resolve():
+        raise ValueError("Invalid backup job directory")
+    records = {}
+    for role in ("source", "destination"):
+        evidence = repository.verify_archive(job, plan["archives"][role], plan[role+"_snapshot"], role)
+        name = repository.archive_name(role)
+        output = target / name
+        if not output.exists():
+            fd, temporary = tempfile.mkstemp(dir=target, prefix=".backup-")
+            try:
+                with os.fdopen(fd, "wb") as out, (job / name).open("rb") as src:
+                    shutil.copyfileobj(src, out, 1024*1024)
+                    out.flush()
+                    os.fsync(out.fileno())
+                if repository._sha256(temporary) != evidence["sha256"]:
+                    raise ValueError("Backup copy verification failed")
+                try:
+                    os.link(temporary, output)
+                except FileExistsError:
+                    pass
+            finally:
+                Path(temporary).unlink(missing_ok=True)
+        if output.is_symlink() or not output.is_file() or output.stat().st_size != evidence["bytes"] or repository._sha256(output) != evidence["sha256"]:
+            raise ValueError("Saved backup differs from the approved archive; leave it untouched and inspect backup location")
+        records[role] = {"file": name, "bytes": evidence["bytes"], "sha256": evidence["sha256"]}
+    return {"directory": str(target), "verified": True, "scope": "additional local copy, not an independent disk or cloud backup", "archives": records}
+
 def need_authorization():
     if command.get("authorized") is not True:
         raise ValueError("Explicit authorization required")
@@ -129,8 +168,11 @@ try:
             need_authorization()
             report = link_report(job)
             check_destination(report)
+            note("Verifying recovery bundle copies outside the migration job")
+            backups = backup_copies(job, command["approval"])
             result = migration.publish(job, command["approval"], note)
             result["link_audit"] = report
+            result["backup_copies"] = backups
             result.pop("job",None)
             result["preview"] = migration.get_plan(job)
             result["status"] = migration.status(job)
@@ -141,8 +183,11 @@ try:
             report = link_report(job)
             check_destination(report)
             check_source(report)
+            note("Verifying recovery bundle copies before source disposition")
+            backups = backup_copies(job, command["approval"])
             result = migration.finalize(job, command["approval"], True, note)
             result["link_audit"] = report
+            result["backup_copies"] = backups
             result.pop("job",None)
             result["preview"] = migration.get_plan(job)
             result["status"] = migration.status(job)
