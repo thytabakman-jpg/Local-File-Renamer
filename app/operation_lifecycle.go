@@ -98,6 +98,18 @@ func (a *application) pauseRun() {
 	a.pauseLocked()
 }
 
+// pauseScan is the scan-specific pause contract shared by MCP and local chat.
+// The browser's general pauseRun entry point retains its existing wider scope.
+func (a *application) pauseScan() error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.scanActive || a.v.Phase == "indexing" || a.v.Phase == "semantic-sort" || a.v.Phase == "semantic-experiment" {
+		a.pauseLocked()
+		return nil
+	}
+	return errors.New("No active scan to pause")
+}
+
 func (a *application) pauseLocked() {
 	if a.v.Busy {
 		a.pause = true

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"localrenamer/internal/naming"
 	"regexp"
 	"slices"
 	"strings"
@@ -79,13 +80,7 @@ func getCourse(s string, filename bool) string {
 	if filename {
 		p = courseFilename
 	}
-	for _, m := range p.FindAllStringSubmatch(s, -1) {
-		prefix := strings.ToUpper(m[1])
-		if !slices.Contains([]string{"VOL", "ISBN", "HTTP", "PAGE", "FIG", "YEAR", "TABLE", "NO", "ISSN", "COPY"}, prefix) {
-			return prefix + " " + strings.ToUpper(m[2])
-		}
-	}
-	return ""
+	return naming.CourseCode(s, p)
 }
 
 func publicationKind(ext string, e evidence, a assessment) string {
