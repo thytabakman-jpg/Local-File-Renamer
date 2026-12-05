@@ -1,4 +1,4 @@
-"""Narrow File Sorter adapter for the pinned GitHub Migrator v3.1 engine.
+"""Narrow File Sorter adapter for the pinned GitHub Migrator v3.2 engine.
 
 The application supplies paths to private workspaces and a structured command.
 There is no shell command argument, local-repository mode, or credential export.
@@ -81,7 +81,7 @@ try:
             [gh,"auth","status","--hostname","github.com"], env=env,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=20
         ).returncode == 0)
-        result = {"engine_version":"3.1","python_version":sys.version.split()[0],
+        result = {"engine_version":"3.2","python_version":sys.version.split()[0],
                   "git_found":bool(shutil.which("git")),"gh_found":bool(gh),"github_authenticated":authenticated}
     elif action == "browse":
         note("Reading source files from GitHub")
@@ -107,7 +107,9 @@ try:
                       command.get("destination_branch") or "main",
                       command.get("source_base", ""), command.get("destination_base", ""),
                       tuple(command.get("selections", [])), command.get("disposition") or "retain",
-                      False, command.get("allow_history_index") is True)
+                      False, command.get("allow_history_index") is True,
+                      command.get("history_mode") or "native", command.get("expected_count",0),
+                      command.get("omit_readme_history",True) is True)
         job, preview = migration.prepare(req, root, note, created)
         result = {"preview": preview, "status": migration.status(job), "link_audit": link_report(job)}
     elif action in ("inspect","resume","resolve","publish","finalize"):

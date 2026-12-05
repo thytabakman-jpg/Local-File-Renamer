@@ -38,7 +38,7 @@
         <h3>Engine and authentication</h3>
         <p id="gm-requirements" role="status"></p>
         <p>Install Python 3.10+, Git for Windows and GitHub CLI once. Sign in using <code>gh auth login --hostname github.com --git-protocol https</code>, then <code>gh auth setup-git</code>. Never paste a token here.</p>
-        <label for="gm-archive">If the installer did not include the engine, select the exact GitHub Migrator v3.1 ZIP:</label>
+        <label for="gm-archive">If the installer did not include the engine, select the exact GitHub Migrator v3.2 ZIP:</label>
         <input type="file" id="gm-archive" accept=".zip"><button type="button" id="gm-import">Verify and import engine</button>
         <button type="button" id="gm-probe">Check prerequisites and sign-in</button>
       </section>
@@ -58,6 +58,10 @@
         <button type="button" id="gm-browse-use" disabled>Add selected paths</button>
         <label for="gm-disposition">Original files after verified publication</label>
         <select id="gm-disposition"><option value="retain">Retain (default)</option><option value="delete">Delete in a new commit</option><option value="redirect">Replace Markdown with redirects</option></select>
+        <label for="gm-history-mode">History preservation</label>
+        <select id="gm-history-mode"><option value="native">Integrate native Git history</option><option value="archive">Transfer current files; preserve original history in private recovery bundles</option><option value="contents">Transfer current contents only (recovery backups retained)</option></select>
+        <label for="gm-expected-count">Exact expected file count (optional)</label><input id="gm-expected-count" type="number" min="0" placeholder="97">
+        <label><input type="checkbox" id="gm-omit-readme-history" checked> Import current README files without reconstructing their history</label>
         <label><input type="checkbox" id="gm-history-index"> Allow supplementary history record for versions hidden by ordinary Git history</label>
         <button type="button" id="gm-prepare" class="primary">Prepare and verify (no remote writes)</button>
       </section>

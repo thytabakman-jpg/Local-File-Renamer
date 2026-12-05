@@ -22,9 +22,9 @@ import (
 	"unicode/utf8"
 )
 
-const githubEngineName = "github-migrator-v3.1.zip"
-const githubEngineSHA = "88304cd28f7e1407ec98a19135f7126b2f9350092ce272751ee93608fd75cd0a"
-const githubEngineSize = 166997
+const githubEngineName = "github-migrator-v3.2.zip"
+const githubEngineSHA = "0e1b839ec29b94200048f2258580e755a3dc45ac05c6816c6f164575597dbfe7"
+const githubEngineSize = 185217
 
 //go:embed github_worker.py
 var githubWorker string
@@ -47,6 +47,9 @@ type githubCommand struct {
 	Selections        []string `json:"selections,omitempty"`
 	Disposition       string   `json:"disposition,omitempty"`
 	AllowIndex        bool     `json:"allow_history_index,omitempty"`
+	HistoryMode       string   `json:"history_mode,omitempty"`
+	ExpectedCount     int      `json:"expected_count,omitempty"`
+	OmitReadmeHistory *bool    `json:"omit_readme_history,omitempty"`
 	Authorized        bool     `json:"authorized,omitempty"`
 	Approval          string   `json:"approval,omitempty"`
 	HistoryConfirmed  bool     `json:"history_confirmed,omitempty"`
@@ -72,6 +75,9 @@ func (c githubCommand) validate() error {
 	case "prepare":
 		if !c.Authorized || strings.TrimSpace(c.Source) == "" || strings.TrimSpace(c.Destination) == "" || len(c.Selections) == 0 {
 			return errors.New("Prepare requires an explicit source, destination, selection and authorization")
+		}
+		if c.HistoryMode != "" && c.HistoryMode != "native" && c.HistoryMode != "archive" && c.HistoryMode != "contents" || c.ExpectedCount < 0 {
+			return errors.New("Invalid history preservation mode or expected file count")
 		}
 		if c.Disposition != "" && c.Disposition != "retain" && c.Disposition != "delete" && c.Disposition != "redirect" {
 			return errors.New("Invalid source disposition")
@@ -120,12 +126,12 @@ func githubReadArchive(home string) ([]byte, error) {
 			return data, nil
 		}
 	}
-	return nil, errors.New("Import the exact GitHub Migrator v3.1 ZIP in the GitHub tab; its SHA-256 is verified locally")
+	return nil, errors.New("Import the exact GitHub Migrator v3.2 ZIP in the GitHub tab; its SHA-256 is verified locally")
 }
 
 func githubInstallArchive(home string, data []byte) error {
 	if !githubArchive(data) {
-		return errors.New("Archive does not match the qualified GitHub Migrator v3.1 release")
+		return errors.New("Archive does not match the qualified GitHub Migrator v3.2 release")
 	}
 	root := githubHome(home)
 	if e := os.MkdirAll(root, 0700); e != nil {

@@ -57,7 +57,7 @@ func TestGitHubMigrationArchiveAndPages(t *testing.T) {
 func TestGitHubMigrationEngineProbe(t *testing.T) {
 	archive := os.Getenv("MIGRATOR_ZIP")
 	if archive == "" {
-		archive = filepath.Join("..", "packaging", "github-migrator-v3.1.zip")
+		archive = filepath.Join("..", "packaging", "github-migrator-v3.2.zip")
 	}
 	data, e := os.ReadFile(archive)
 	if e != nil {
@@ -82,7 +82,7 @@ func TestGitHubMigrationEngineProbe(t *testing.T) {
 		}
 		m := v.(map[string]any)
 		if !m["active"].(bool) {
-			if m["error"] != "" || m["result"].(map[string]any)["engine_version"] != "3.1" {
+			if m["error"] != "" || m["result"].(map[string]any)["engine_version"] != "3.2" {
 				t.Fatalf("probe failed: %+v", m)
 			}
 			s.close()

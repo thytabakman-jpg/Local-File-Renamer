@@ -24,7 +24,7 @@ func TestGitHubMigrationLoopbackLifecycle(t *testing.T) {
 	}
 	archive := os.Getenv("MIGRATOR_ZIP")
 	if archive == "" {
-		archive = filepath.Join("..", "packaging", "github-migrator-v3.1.zip")
+		archive = filepath.Join("..", "packaging", "github-migrator-v3.2.zip")
 	}
 	data, err := os.ReadFile(archive)
 	if err != nil {

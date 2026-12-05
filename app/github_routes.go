@@ -53,7 +53,7 @@ func githubBridgeTool() map[string]any {
 		"job":str,"source":str,"destination":str,"source_branch":str,"destination_branch":str,
 		"source_base":str,"destination_base":str,"selections":map[string]any{"type":"array","items":str},
 		"disposition":map[string]any{"type":"string","enum":[]string{"retain","delete","redirect"}},
-		"allow_history_index":flag,"authorized":flag,"approval":str,"history_confirmed":flag,
+		"allow_history_index":flag,"history_mode":map[string]any{"type":"string","enum":[]string{"native","archive","contents"}},"expected_count":map[string]any{"type":"integer","minimum":0},"omit_readme_history":flag,"authorized":flag,"approval":str,"history_confirmed":flag,
 		"key":str,"choice":str,"field":str,"run":str,"offset":map[string]any{"type":"integer","minimum":0},
 	}
 	return bridgeTool("github_migration","Operate the independent local GitHub migration engine. Start prepare with explicit user authorization, then poll status. Jobs and details are paged; receipts lists immutable completed operation IDs; receipt reads a saved run and optionally pages its field without changing active state; inspect a saved job to retrieve its exact preview and approval digest. Publish only after the user approves that exact plan and destination access. Finalize is separately authorized only after the user verifies GitHub history access; retain is the default. Never infer approval, disclose unresolved versions, and do not repeat a write without reconciliation. No GitHub credentials or arbitrary commands accepted.",map[string]any{"github":toolSchema(properties,"action")},"github")
