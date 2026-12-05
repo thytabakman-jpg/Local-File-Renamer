@@ -159,6 +159,10 @@ The connection can start and pause scans, read proposed changes and reports, man
 
 ## Architecture and development guide
 
+The staged updater, private ChatGPT connection and cross-repository Name pilot are governed by [Update and ChatGPT Integration](Documentation/Update%20and%20ChatGPT%20Integration.md). These development components do not enable unattended installation or a new remote connection. The official Windows release remains governed by the qualification procedure below.
+
+
+
 ### Navigation by execution path
 
 All paths below are repository-relative.
