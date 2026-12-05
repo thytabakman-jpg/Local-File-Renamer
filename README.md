@@ -10,6 +10,17 @@ The application provides local file naming, folder organisation, duplicate revie
 
 Local File Renamer for Windows x64 proposes filename changes and file moves, and checks for duplicates. Setup installs for the current user and adds a Start menu shortcut. The launcher opens the app at `http://127.0.0.1:39173/`.
 
+## Quick navigation
+
+- [Scan and review](#scan-and-review)
+- [Review a scan](#review-a-scan)
+- [ChatGPT Work connection](#chatgpt-work-connection)
+- [Local chat](#local-chat)
+- [Local tests](#local-tests)
+- [Settings, profiles, and comparison](#settings-profiles-and-comparison)
+- [Architecture and development guide](#architecture-and-development-guide)
+- [Build](#build)
+
 ## Scan and review
 
 Choose a **Scan type** and a folder using the Windows picker or by pasting its path. The default scope is all file types, including extensionless files, with subfolders included. The setup page shows when a saved profile narrows the scope. Choose **All file types** to clear profile file, path and size restrictions for this run, or **Selected file types** to choose extensions. The scanner works within the selected folder and skips links and junctions.
@@ -169,7 +180,7 @@ The startup entry point, HTTP transport, read routes and action adapter have sep
 
 ### File ownership map
 
-Use this map before changing functionality. Locate the operational owner first; keep interface adapters small and do not duplicate domain rules merely to expose another command. The Go files in `app/` share a package, so most ownership boundaries remain conventions; pure semantic folder scoring now has a compiler-enforced dependency boundary in `internal/semantic`. Keep the transaction, journal and revision gates together until their dependencies can be separated without changing recovery semantics.
+Use this map before changing functionality. Locate the operational owner first; keep interface adapters small and do not duplicate domain rules merely to expose another command. The Go files in `app/` share a package, so most ownership boundaries remain conventions; pure semantic folder scoring and review arbitration have a compiler-enforced dependency boundary in `internal/semantic`; pure text relationship measures live in `internal/relationship`. Keep the transaction, journal and revision gates together until their dependencies can be separated without changing recovery semantics.
 
 | Responsibility | Authoritative implementation locations |
 | --- | --- |
@@ -193,8 +204,8 @@ Use this map before changing functionality. Locate the operational owner first; 
 | Pure folder-profile scoring | `../internal/semantic/profile.go`; `folder_profile.go` adapts the package to existing application types |
 | Semantic evidence, model task admission and review refinement | `semantic_evidence.go`, `semantic_task.go`, `semantic_experiment.go`, `semantic_sort.go`; HTTP, chat and MCP adapters share the same domain operation |
 | Literal consolidation preview (read-only) | `consolidation.go`; byte preservation and stale-source regression coverage in `consolidation_test.go` |
-| Advisory document relationship and reference analysis | `document_relationship.go`, `file_references.go`; duplicate comparison in `duplicate_review.go` |
-| Folder evidence arbitration | `folder_arbitration.go` |
+| Advisory document relationship and reference analysis | `../internal/relationship/relationship.go` owns pure wording and structure measures; `document_relationship.go` owns filename/version interpretation and review text; `file_references.go` owns bounded reference discovery; duplicate comparison in `duplicate_review.go` |
+| Folder evidence arbitration | `../internal/semantic/review.go` owns the pure decision; `folder_arbitration.go` supplies application path equivalence and lexical evidence, and formats deferral summaries |
 | Controlled experiments and reports | `test_plan.go`, `test_runner.go`, `test_report.go`, `test_chat.go`; model comparison regression coverage in `test_chat_test.go` |
 | Platform-specific implementation and Windows distribution | `platform_*.go`, `ocr_*.go`, `../installer/`, `../build-windows.sh` |
 

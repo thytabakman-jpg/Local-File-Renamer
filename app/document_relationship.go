@@ -2,119 +2,37 @@ package main
 
 import (
 	"fmt"
+	"localrenamer/internal/relationship"
 	"path/filepath"
 	"strings"
 )
 
-// Compile-inspired structural comparison: compare distinct information units
-// in both directions. Units are word trigrams, not propositions or semantic
-// equivalence proofs. This pure advisory layer never approves recycling.
-type textRelationship struct {
-	LeftUnits, RightUnits, SharedUnits int
-}
+// Compatibility adapters keep existing callers and tests independent of the package move.
+type textRelationship relationship.TextRelationship
 
 func compareTextUnits(left, right []string) textRelationship {
-	sequences := func(words []string) map[[3]string]bool {
-		seen := make(map[[3]string]bool)
-		for i := 2; i < len(words); i++ {
-			seen[[3]string{words[i-2], words[i-1], words[i]}] = true
-		}
-		return seen
-	}
-	l, r := sequences(left), sequences(right)
-	result := textRelationship{LeftUnits: len(l), RightUnits: len(r)}
-	for unit := range l {
-		if r[unit] {
-			result.SharedUnits++
-		}
-	}
-	return result
+	return textRelationship(relationship.CompareTextUnits(left, right))
 }
 
 func (r textRelationship) containment() float64 {
-	n := min(r.LeftUnits, r.RightUnits)
-	if n == 0 {
-		return 0
-	}
-	return float64(r.SharedUnits) / float64(n)
+	return relationship.TextRelationship(r).Containment()
 }
 
-// Directional coverage describes residual wording without conflating
-// containment of a small document with equivalence of two documents.
 func (r textRelationship) coverage() (float64, float64) {
-	var left, right float64
-	if r.LeftUnits > 0 {
-		left = 100 * float64(r.SharedUnits) / float64(r.LeftUnits)
-	}
-	if r.RightUnits > 0 {
-		right = 100 * float64(r.SharedUnits) / float64(r.RightUnits)
-	}
-	return left, right
+	return relationship.TextRelationship(r).Coverage()
 }
 
-// Compare exact normalized text blocks as a separate structural signal.
-// Blank lines delimit paragraphs; Markdown heading lines and fenced blocks
-// are not counted as body paragraphs. This is advisory, not a Markdown parser.
 type documentStructure struct {
 	paragraphs, headings map[string]bool
 }
 
 func extractDocumentStructure(text string, markdown bool) documentStructure {
-	result := documentStructure{map[string]bool{}, map[string]bool{}}
-	var paragraph []string
-	flush := func() {
-		if len(paragraph) > 0 {
-			result.paragraphs[strings.Join(paragraph, " ")] = true
-		}
-		paragraph = nil
-	}
-	var fence byte
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(line)
-		if markdown && (strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~")) {
-			if fence == 0 {
-				flush()
-				fence = line[0]
-				continue
-			}
-			if fence == line[0] {
-				fence = 0
-				continue
-			}
-		}
-		if fence != 0 {
-			continue
-		}
-		if line == "" {
-			flush()
-			continue
-		}
-		if markdown {
-			heading := strings.TrimLeft(line, "#")
-			n := len(line) - len(heading)
-			if n >= 1 && n <= 6 && strings.HasPrefix(heading, " ") {
-				flush()
-				name := strings.Join(strings.Fields(strings.TrimRight(strings.TrimSpace(heading), "#")), " ")
-				if name != "" {
-					result.headings[strings.ToLower(name)] = true
-				}
-				continue
-			}
-		}
-		paragraph = append(paragraph, strings.ToLower(strings.Join(strings.Fields(line), " ")))
-	}
-	flush()
-	return result
+	r := relationship.ExtractDocumentStructure(text, markdown)
+	return documentStructure{r.Paragraphs, r.Headings}
 }
 
 func compareStructureUnits(left, right map[string]bool) textRelationship {
-	result := textRelationship{LeftUnits: len(left), RightUnits: len(right)}
-	for unit := range left {
-		if right[unit] {
-			result.SharedUnits++
-		}
-	}
-	return result
+	return textRelationship(relationship.CompareStructureUnits(left, right))
 }
 
 func structuralRelationshipDetail(leftPath, rightPath, left, right string) string {
