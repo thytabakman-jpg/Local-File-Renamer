@@ -138,7 +138,7 @@ func (a *application) executeChat(ctx context.Context, plan chatPlan, folder str
 	case "start":
 		return a.startChatScan(v, plan, folder)
 	case "pause":
-		if _, err := a.bridgeAction(bridgeCommand{Action: plan.Action}); err != nil {
+		if err := a.pauseScan(); err != nil {
 			return response, err
 		}
 		response.Message = "Requested a pause for the current scan."

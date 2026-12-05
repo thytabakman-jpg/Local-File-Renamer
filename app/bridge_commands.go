@@ -224,13 +224,7 @@ func (a *application) bridgeAction(cmd bridgeCommand) (any, error) {
 	case "diagnostics":
 		response, err = a.diagnostic(cmd.Job, cmd.IncludeNames)
 	case "pause":
-		a.mu.Lock()
-		if a.scanActive || a.v.Phase == "indexing" || a.v.Phase == "semantic-sort" || a.v.Phase == "semantic-experiment" {
-			a.pauseLocked()
-		} else {
-			err = errors.New("No active scan to pause")
-		}
-		a.mu.Unlock()
+		err = a.pauseScan()
 	case "resume":
 		err = a.resumeBridgeScan(cmd)
 	default:
