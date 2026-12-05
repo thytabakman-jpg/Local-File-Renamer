@@ -169,3 +169,24 @@ func TestGitHubMigrationDurableReceipt(t *testing.T) {
 		t.Fatal("unsafe receipt identity admitted")
 	}
 }
+
+func TestGitHubMigrationReceiptRetrievalDoesNotChangeActiveState(t *testing.T) {
+	home := t.TempDir()
+	root := githubHome(home)
+	run := "worker-345"
+	fullError := strings.Repeat("long error ", 20000)
+	if e := githubSaveReceipt(root, run, "prepare", "", map[string]any{"paths": []string{"a", "b"}}, fullError); e != nil { t.Fatal(e) }
+	if e := githubSaveReceipt(root, run, "publish", "", nil, ""); e == nil { t.Fatal("overwrote immutable receipt") }
+	var s githubMigrationService
+	s.run = "worker-789"
+	v,e := s.action(home, githubCommand{Action:"receipts"})
+	if e != nil || len(v.(map[string]any)["rows"].([]any)) != 1 { t.Fatalf("receipt inventory: %v %v",v,e) }
+	v,e = s.action(home, githubCommand{Action:"receipt",Run:run})
+	if e != nil || s.run != "worker-789" { t.Fatalf("receipt read changed current operation: %v",e) }
+	fields := v.(map[string]any)["detail_fields"].(map[string]int)
+	if fields["result.paths"] != 2 || fields["error"] == 0 { t.Fatalf("missing full receipt evidence: %v",fields) }
+	if _,e := s.action(home, githubCommand{Action:"receipt",Run:"../private"}); e == nil { t.Fatal("unsafe receipt retrieval") }
+	var reopened githubMigrationService
+	v,e = reopened.action(home, githubCommand{Action:"receipt",Run:run,Field:"result.paths"})
+	if e != nil || len(v.(map[string]any)["rows"].([]any)) != 2 { t.Fatalf("restart retrieval failed: %v %v",v,e) }
+}

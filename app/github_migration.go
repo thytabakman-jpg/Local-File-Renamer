@@ -32,6 +32,7 @@ var githubWorker string
 //go:embed github_link_audit.py
 var githubLinkAudit string
 var githubJobID = regexp.MustCompile("^[0-9a-f]{32}$")
+var githubReceiptID = regexp.MustCompile("^worker-[0-9]+$")
 var githubDigest = regexp.MustCompile("^[0-9a-f]{64}$")
 
 type githubCommand struct {
@@ -58,8 +59,12 @@ type githubCommand struct {
 
 func (c githubCommand) validate() error {
 	switch c.Action {
-	case "status", "jobs", "details", "pause", "probe":
+	case "status", "jobs", "details", "pause", "probe", "receipts":
 		return nil
+	case "receipt":
+		if !githubReceiptID.MatchString(c.Run) {
+			return errors.New("Select a valid receipt run identity")
+		}
 	case "browse":
 		if strings.TrimSpace(c.Source) == "" {
 			return errors.New("Enter a GitHub source repository")
@@ -280,7 +285,7 @@ func githubCompact(result map[string]any) (map[string]any, map[string][]any) {
 	out := map[string]any{}
 	details := map[string][]any{}
 	for k, v := range result {
-		if k == "preview" || k == "status" || k == "evidence" || k == "ambiguity" || k == "link_audit" {
+		if k == "result" || k == "preview" || k == "status" || k == "evidence" || k == "ambiguity" || k == "link_audit" {
 			if m, ok := v.(map[string]any); ok {
 				small, lists := githubCompact(m)
 				out[k] = small
@@ -340,6 +345,44 @@ func (s *githubMigrationService) action(home string, c githubCommand) (any, erro
 			}
 		}
 		return githubPage(rows, c.Offset), nil
+	case "receipts":
+		entries, e := os.ReadDir(filepath.Join(githubHome(home), "receipts"))
+		if errors.Is(e, os.ErrNotExist) {
+			return githubPage([]any{}, c.Offset), nil
+		}
+		if e != nil {
+			return nil, e
+		}
+		type savedReceipt struct { id string; modified int64 }
+		records := []savedReceipt{}
+		for _, entry := range entries {
+			id := strings.TrimSuffix(entry.Name(), ".json")
+			if entry.IsDir() || entry.Type()&os.ModeSymlink != 0 || !githubReceiptID.MatchString(id) || entry.Name() != id+".json" {
+				continue
+			}
+			if info, err := entry.Info(); err == nil && info.Mode().IsRegular() {
+				records = append(records, savedReceipt{id, info.ModTime().UnixNano()})
+			}
+		}
+		sort.Slice(records, func(i, j int) bool {
+			if records[i].modified != records[j].modified { return records[i].modified > records[j].modified }
+			return records[i].id < records[j].id
+		})
+		rows := make([]any, 0, len(records))
+		for _, record := range records { rows = append(rows, record.id) }
+		return githubPage(rows, c.Offset), nil
+	case "receipt":
+		receipt, e := githubLoadReceipt(githubHome(home), c.Run)
+		if e != nil { return nil, e }
+		small, details := githubCompact(receipt)
+		if c.Field != "" {
+			rows, ok := details[c.Field]
+			if !ok { return nil, errors.New("No such saved receipt detail field") }
+			return githubPage(rows, c.Offset), nil
+		}
+		counts := map[string]int{}
+		for k, rows := range details { counts[k] = len(rows) }
+		return map[string]any{"receipt": small, "detail_fields": counts}, nil
 	case "details":
 		if c.Run == "" || c.Run != s.run || s.done != nil {
 			return nil, errors.New("The migration result changed or is still running; refresh status")
@@ -436,7 +479,9 @@ func (s *githubMigrationService) finish(cmd *exec.Cmd, dir, action string) {
 	}
 	// Keep a durable local result independently of the transient worker directory.
 	// The receipt is private application data, not a public repository artifact.
-	if e := githubSaveReceipt(filepath.Dir(dir), filepath.Base(dir), action, s.job, receipt.Result, s.lastError); e != nil {
+	failure := receipt.Error
+	if failure == "" { failure = s.lastError }
+	if e := githubSaveReceipt(filepath.Dir(dir), filepath.Base(dir), action, s.job, receipt.Result, failure); e != nil {
 		s.lastError = strings.TrimSpace(s.lastError + " Receipt persistence failed: " + e.Error())
 	} else {
 		os.RemoveAll(dir)
@@ -447,7 +492,7 @@ func (s *githubMigrationService) finish(cmd *exec.Cmd, dir, action string) {
 }
 // githubSaveReceipt writes one immutable operation receipt before discarding its worker workspace.
 func githubSaveReceipt(root, run, action, job string, result map[string]any, failure string) error {
-	if !strings.HasPrefix(run, "worker-") || filepath.Base(run) != run {
+	if !githubReceiptID.MatchString(run) {
 		return errors.New("Invalid receipt run identity")
 	}
 	dir := filepath.Join(root, "receipts")
@@ -468,7 +513,31 @@ func githubSaveReceipt(root, run, action, job string, result map[string]any, fai
 	if e != nil {
 		return e
 	}
-	return os.Rename(f.Name(), filepath.Join(dir, run+".json"))
+	target := filepath.Join(dir, run+".json")
+	// The random run ID is immutable; never overwrite an earlier receipt.
+	if _, e := os.Lstat(target); !errors.Is(e, os.ErrNotExist) {
+		return errors.New("Receipt identity already exists or cannot be verified")
+	}
+	return os.Rename(f.Name(), target)
+}
+
+func githubLoadReceipt(root, run string) (map[string]any, error) {
+	if !githubReceiptID.MatchString(run) {
+		return nil, errors.New("Invalid receipt identity")
+	}
+	path := filepath.Join(root, "receipts", run+".json")
+	info, e := os.Lstat(path)
+	if e != nil || !info.Mode().IsRegular() {
+		return nil, errors.New("Saved receipt unavailable")
+	}
+	var record map[string]any
+	if e := githubReadJSON(path, &record); e != nil {
+		return nil, errors.New("Saved receipt unreadable")
+	}
+	if record["run"] != run {
+		return nil, errors.New("Saved receipt identity mismatch")
+	}
+	return record, nil
 }
 
 func (s *githubMigrationService) pauseLocked() error {

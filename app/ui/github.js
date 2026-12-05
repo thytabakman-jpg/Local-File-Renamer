@@ -1,7 +1,7 @@
 // Single UI client of the same narrow controller exposed through MCP.
 (() => {
   const $ = id => document.getElementById("gm-" + id);
-  let state = {}, detailOffset = 0, jobOffset = 0, currentRun = "", waiting = false, choicePage = [], interactionError = "";
+  let state = {}, detailOffset = 0, jobOffset = 0, receiptOffset = 0, currentRun = "", waiting = false, choicePage = [], interactionError = "";
   const text = (id,value) => { $(id).textContent = value == null ? "" : typeof value === "string" ? value : JSON.stringify(value,null,2); };
   async function request(action,fields={}) {
     const response = await fetch("/api/github-migration", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...fields})});
@@ -123,6 +123,25 @@
     }
     if (field==="status.ambiguity.candidates") { choicePage=page.rows.filter(v=>typeof v==="string"); render(state); }
   }
+  async function receipts(offset) {
+    const page=await request("receipts",{offset});
+    $("receipt-list").replaceChildren(...page.rows.map(v=>new Option(v,v)));
+    receiptOffset=page.next_offset;
+    $("receipts-next").disabled=!receiptOffset;
+  }
+  $("receipts").onclick=()=>handle(()=>receipts(0));
+  $("receipts-next").onclick=()=>handle(()=>receipts(receiptOffset));
+  $("receipt-download").onclick=()=>handle(async()=>{
+    const run=$("receipt-list").value || (!state.active && state.run);
+    if (!run) throw new Error("Select a completed operation receipt");
+    const response=await fetch("/api/github-receipt",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({run})});
+    if (!response.ok) throw new Error((await response.text()).trim());
+    const url=URL.createObjectURL(await response.blob());
+    const a=document.createElement("a");
+    a.href=url; a.download="Migration Receipt "+run+".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
   $("details").onclick=()=>handle(()=>details(0));
   $("detail-next").onclick=()=>handle(()=>details(detailOffset));
   $("detail-field").onchange=()=>{detailOffset=0; $("detail-next").disabled=true; text("detail-rows","");};
