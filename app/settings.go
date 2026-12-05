@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"localrenamer/internal/settings"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -107,12 +108,7 @@ type profiles struct {
 	Profiles map[string]scanSettings `json:"profiles"`
 }
 
-type settingSpec struct {
-	Label  string   `json:"label"`
-	Min    *int     `json:"min,omitempty"`
-	Max    *int     `json:"max,omitempty"`
-	Values []string `json:"values,omitempty"`
-}
+type settingSpec = settings.FieldSpec
 
 func rangeSpec(label string, min, max int) settingSpec {
 	return settingSpec{Label: label, Min: &min, Max: &max}
@@ -186,24 +182,8 @@ func validateSettings(s scanSettings) error {
 	if err != nil {
 		return err
 	}
-	for field, spec := range settingsSpecs {
-		group, key, _ := strings.Cut(field, ".")
-		raw, exists := groups[group][key]
-		if !exists {
-			return fmt.Errorf("Missing setting %q", field)
-		}
-		if len(spec.Values) != 0 {
-			var value string
-			if json.Unmarshal(raw, &value) != nil || !slices.Contains(spec.Values, value) {
-				return fmt.Errorf("%s has an unsupported value", spec.Label)
-			}
-		}
-		if spec.Min != nil {
-			var value float64
-			if json.Unmarshal(raw, &value) != nil || value < float64(*spec.Min) || value > float64(*spec.Max) {
-				return fmt.Errorf("%s must be between %d and %d", spec.Label, *spec.Min, *spec.Max)
-			}
-		}
+	if err := settings.ValidateFields(groups, settingsSpecs); err != nil {
+		return err
 	}
 	if err := validateRules(s.Naming); err != nil {
 		return err
