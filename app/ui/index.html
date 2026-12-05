@@ -13,6 +13,7 @@
   <script src="/review.js" defer></script>
   <script src="/chat.js" defer></script>
   <script src="/console.js" defer></script>
+  <script src="/github.js" defer></script>
 </head>
 <body>
   <main>
@@ -23,6 +24,7 @@
         <button type="button" id="scan-tab" data-view="scan" aria-pressed="true">New scan</button>
         <button type="button" data-view="review" aria-pressed="false">Review</button>
         <button class="prototype-nav-secondary" type="button" data-view="history" aria-pressed="false">History</button>
+        <button type="button" data-view="gm" aria-pressed="false">GitHub</button>
         <button type="button" data-view="settings" aria-pressed="false">Settings</button>
         <button type="button" id="chat-tab" data-view="chat" aria-pressed="false">Local chat</button>
       </nav>
@@ -30,6 +32,60 @@
     </aside>
     <div class="workspace">
     <div id="message" role="status" hidden></div>
+    <section id="gm-view" hidden aria-labelledby="gm-title">
+      <header class="prototype-page-header"><h2 class="page-title" id="gm-title">GitHub migration</h2><p>Transfer selected files and folders with their version histories. All preparation runs locally; publication and source disposition are separate decisions.</p></header>
+      <section class="card">
+        <h3>Engine and authentication</h3>
+        <p id="gm-requirements" role="status"></p>
+        <p>Install Python 3.10+, Git for Windows and GitHub CLI once. Sign in using <code>gh auth login --hostname github.com --git-protocol https</code>, then <code>gh auth setup-git</code>. Never paste a token here.</p>
+        <label for="gm-archive">If the installer did not include the engine, select the exact GitHub Migrator v3.2 ZIP:</label>
+        <input type="file" id="gm-archive" accept=".zip"><button type="button" id="gm-import">Verify and import engine</button>
+        <button type="button" id="gm-probe">Check prerequisites and sign-in</button>
+      </section>
+      <section class="card">
+        <h3>Migration selection</h3>
+        <label for="gm-source">Source repository (owner/repository)</label><input id="gm-source" type="text">
+        <label for="gm-source-branch">Source branch</label><input id="gm-source-branch" value="main">
+        <label for="gm-source-base">Source base folder (optional)</label><input id="gm-source-base">
+        <label for="gm-destination">Destination repository (owner/repository)</label><input id="gm-destination" type="text">
+        <label for="gm-destination-branch">Destination branch</label><input id="gm-destination-branch" value="main">
+        <label for="gm-destination-base">Destination base folder (optional)</label><input id="gm-destination-base">
+        <label for="gm-selection">Files or folders relative to source base, one per line; . selects the base</label>
+        <textarea id="gm-selection" rows="5"></textarea>
+        <button type="button" id="gm-browse">Browse source</button>
+        <p>After browsing completes, choose the files detail page below. Select paths and add them to the selection.</p>
+        <select id="gm-browse-paths" multiple size="6" aria-label="Source paths"></select>
+        <button type="button" id="gm-browse-use" disabled>Add selected paths</button>
+        <label for="gm-disposition">Original files after verified publication</label>
+        <select id="gm-disposition"><option value="retain">Retain (default)</option><option value="delete">Delete in a new commit</option><option value="redirect">Replace Markdown with redirects</option></select>
+        <label for="gm-history-mode">History preservation</label>
+        <select id="gm-history-mode"><option value="native">Integrate native Git history</option><option value="archive">Transfer current files; preserve original history in private recovery bundles</option><option value="contents">Transfer current contents only (recovery backups retained)</option></select>
+        <label for="gm-expected-count">Exact expected file count (optional)</label><input id="gm-expected-count" type="number" min="0" placeholder="97">
+        <label><input type="checkbox" id="gm-omit-readme-history" checked> Import current README files without reconstructing their history</label>
+        <label><input type="checkbox" id="gm-history-index"> Allow supplementary history record for versions hidden by ordinary Git history</label>
+        <button type="button" id="gm-prepare" class="primary">Prepare and verify (no remote writes)</button>
+      </section>
+      <section class="card">
+        <h3>Saved jobs and progress</h3>
+        <button type="button" id="gm-jobs">List saved jobs</button><button type="button" id="gm-jobs-next" disabled>Next jobs</button>
+        <select id="gm-job-list" aria-label="Saved migration jobs"></select><label for="gm-job-id">Or exact job ID</label><input id="gm-job-id">
+        <button type="button" id="gm-inspect">Inspect job</button>
+        <p id="gm-progress" role="status"></p><p id="gm-error" role="alert"></p>
+        <button type="button" id="gm-pause" disabled>Pause preparation</button><button type="button" id="gm-resume" disabled>Resume preparation</button>
+        <p>If blocked by historical ambiguity, select and page <code>status.ambiguity.candidates</code> in Result details below before choosing a known predecessor.</p>
+        <label for="gm-choice">Known historical relationship (only when blocked)</label><select id="gm-choice"></select><button type="button" id="gm-resolve" disabled>Confirm relationship and resume</button>
+        <pre id="gm-receipt" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+        <button type="button" id="gm-receipts">Find saved receipts</button>
+        <select id="gm-receipt-list" aria-label="Saved operation receipts"></select>
+        <button type="button" id="gm-receipts-next" disabled>More receipts</button>
+        <button type="button" id="gm-receipt-download">Download full receipt</button>
+        <label for="gm-detail-field">Result details</label><select id="gm-detail-field"></select>
+        <button type="button" id="gm-details">Show first page</button><button type="button" id="gm-detail-next" disabled>Next page</button>
+        <pre id="gm-detail-rows" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+        <button type="button" id="gm-publish" disabled>Publish approved copy</button>
+        <button type="button" id="gm-finalize" disabled>Confirm history / apply approved source disposition</button>
+      </section>
+    </section>
     <section id="chat-view" hidden aria-labelledby="chat-title">
       <header class="prototype-page-header"><h2 class="page-title" id="chat-title">Local chat</h2></header>
       <div class="prototype-page-grid"><aside class="prototype-page-rail"><div class="prototype-rail-cap">Quick actions</div><div class="prototype-chat-prompts" aria-label="Example questions">

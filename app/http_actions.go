@@ -58,6 +58,7 @@ func (a *application) registerActionRoute(mux *http.ServeMux, auth func(http.Res
 }
 
 func (a *application) shutdownHTTP(w http.ResponseWriter, srv *http.Server) {
+	githubDone := a.github.close()
 	work, picker := a.requestClose()
 	testDone := a.tests.completion()
 	const accepted = "{\"ok\":true}\n"
@@ -66,7 +67,7 @@ func (a *application) shutdownHTTP(w http.ResponseWriter, srv *http.Server) {
 	_, _ = io.WriteString(w, accepted)
 	_ = http.NewResponseController(w).Flush()
 	go func() {
-		for _, done := range []<-chan struct{}{work, picker, testDone} {
+		for _, done := range []<-chan struct{}{work, picker, testDone, githubDone} {
 			if done != nil {
 				<-done
 			}

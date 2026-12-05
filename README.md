@@ -1,6 +1,6 @@
-# Local File Renamer 4.15
+# Local File Renamer 4.16
 
-The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.15 introduces shared operation lifecycle controls and separates pure naming, document relationship, semantic review and settings validation logic into dedicated packages. Version 4.14 prioritizes the selected Markdown file in bounded reference review and clarifies consolidation and experiment ownership. Version 4.13 adds a literal-transfer consolidation preview, broader reference review, and controlled AI model comparison and escalation experiments. Version 4.12 keeps the move review’s unchanged-files list on the page last requested. Version 4.11 keeps move and duplicate review results tied to the current request when switching runs. Version 4.10 validates semantic scoring inputs, serializes profile requests, makes MCP resume run- and revision-specific, and adds browser interaction and lifecycle regression checks. Version 4.9 isolates pure semantic scoring, groups operation lifecycle state, separates frontend settings, and aligns persistent MCP settings authorization. Version 4.8 consolidated evidence-cache admission and shared semantic processing, and preserved sampled media evidence for saved-run search. The latest qualified Windows x64 installer is available from the release link below.
+The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.16 is the integrated GitHub migration candidate. Version 4.15 introduces shared operation lifecycle controls and separates pure naming, document relationship, semantic review and settings validation logic into dedicated packages. Version 4.14 prioritizes the selected Markdown file in bounded reference review and clarifies consolidation and experiment ownership. Version 4.13 adds a literal-transfer consolidation preview, broader reference review, and controlled AI model comparison and escalation experiments. Version 4.12 keeps the move review’s unchanged-files list on the page last requested. Version 4.11 keeps move and duplicate review results tied to the current request when switching runs. Version 4.10 validates semantic scoring inputs, serializes profile requests, makes MCP resume run- and revision-specific, and adds browser interaction and lifecycle regression checks. Version 4.9 isolates pure semantic scoring, groups operation lifecycle state, separates frontend settings, and aligns persistent MCP settings authorization. Version 4.8 consolidated evidence-cache admission and shared semantic processing, and preserved sampled media evidence for saved-run search. The latest qualified Windows x64 installer is available from the release link below.
 
 **Download:** [Latest Windows Setup (.exe)](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest/download/LocalFileRenamer-Setup.exe). The [latest release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) is the sole authoritative distribution location.
 
@@ -12,6 +12,7 @@ Local File Renamer for Windows x64 proposes filename changes and file moves, and
 
 ## Quick navigation
 
+- [GitHub migration](#github-migration-integration-candidate)
 - [Scan and review](#scan-and-review)
 - [Review a scan](#review-a-scan)
 - [ChatGPT Work connection](#chatgpt-work-connection)
@@ -20,6 +21,10 @@ Local File Renamer for Windows x64 proposes filename changes and file moves, and
 - [Settings, profiles, and comparison](#settings-profiles-and-comparison)
 - [Architecture and development guide](#architecture-and-development-guide)
 - [Build](#build)
+
+## GitHub migration (integration candidate)
+
+The GitHub tab uses the pinned GitHub Migrator v3.2 candidate engine through the same Local File Renamer application and MCP bridge. Preparation is read-only, publication requires the exact reviewed plan, and source disposition is separately approved after history access is confirmed. The installer bundles the exact pinned v3.2 engine by default. Manual verified import is available for recovery. Python 3.10+, Git and GitHub CLI are prerequisites. See [GitHub migration integration](GitHub%20Migration%20Integration%20v1.md) for the workflow, architecture, MCP action contract and remaining qualification gates. This feature branch is not a qualified Windows release.
 
 ## Scan and review
 
@@ -158,6 +163,10 @@ For a controlled comparison, enable **Record file hashes for a controlled compar
 The connection can start and pause scans, read proposed changes and reports, manage profiles and rules, correct classifications or filenames, reassess selections, apply authorised selections, and undo an identified run. Persistent MCP settings mutations (`renamer_patch_settings`, `renamer_save_profile`, `renamer_restore_profile`, and `renamer_update_rules`) require explicit user authorization and the current settings revision. MCP resume also requires the selected paused job, its current proposal revision, and explicit authorization. Read status immediately before resume. Reconnect older clients to refresh the version 7 tool schema. For `renamer_undo`, read the current job and revision from `renamer_status` and obtain explicit authorization for that revision. Older MCP clients without the revision parameter must reconnect using the updated launcher. For example, a single `renamer_start` call with a folder, `scope_mode: "selected"`, `include_extensions: [".pdf"]`, and `changes: {"execution.mode": "review"}` starts a PDF-only run without altering the active profile. Use the returned job ID with `renamer_status`. Use `renamer_get_settings` with specific field names for compact reads and `renamer_patch_settings` to save or reset an existing profile. The app and connection share validation, conflict checks, and the undo journal. The app can scan and apply changes independently.
 
 ## Architecture and development guide
+
+The staged updater, private ChatGPT connection and cross-repository Name pilot are governed by [Update and ChatGPT Integration](Documentation/Update%20and%20ChatGPT%20Integration.md). These development components do not enable unattended installation or a new remote connection. The official Windows release remains governed by the qualification procedure below.
+
+
 
 ### Navigation by execution path
 

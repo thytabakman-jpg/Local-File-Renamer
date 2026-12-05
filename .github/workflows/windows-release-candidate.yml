@@ -33,6 +33,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Verify exact bundled migration engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s app -p "test_github_link_audit.py"
+          python3 -m zipfile -e packaging/github-migrator-v3.2.zip "$RUNNER_TEMP/migrator-tests"
+          cd "$RUNNER_TEMP/migrator-tests/GitHub Migrator"
+          python3 -m unittest discover -s tests
       - name: Verify source
         run: |
           go version
@@ -160,6 +168,26 @@ jobs:
             if ($LASTEXITCODE -ne 0 -or $reply.result.isError) { throw 'Installed MCP launcher failed' }
             $cap = $reply.result.content[0].text | ConvertFrom-Json
             if ($cap.running_app_version -ne $env:RELEASE_VERSION -or $cap.stdio_bridge_version -ne $env:RELEASE_VERSION) { throw 'MCP/app version mismatch' }
+            $list = '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | & $launcher | ConvertFrom-Json
+            if ('renamer_github_migration' -notin $list.result.tools.name) { throw 'Installed MCP launcher lacks GitHub migration' }
+            $request = '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"renamer_github_migration","arguments":{"github":{"action":"status"}}}}'
+            $reply = $request | & $launcher | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $reply.result.isError) { throw 'Installed GitHub migration status call failed' }
+            $status = $reply.result.content[0].text | ConvertFrom-Json
+            if (-not ($status.engine_ready -and $status.python_found -and $status.git_found -and $status.gh_found)) { throw 'Installed migration engine or prerequisites missing' }
+            $probe = '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"renamer_github_migration","arguments":{"github":{"action":"probe"}}}}'
+            $reply = $probe | & $launcher | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $reply.result.isError) { throw 'Installed migration worker failed to start' }
+            $complete = $false
+            for ($i = 0; $i -lt 45; $i++) {
+              $reply = $request | & $launcher | ConvertFrom-Json
+              if ($reply.result.isError) { throw 'Installed migration probe status failed' }
+              $status = $reply.result.content[0].text | ConvertFrom-Json
+              if (-not $status.active) { $complete = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $complete -or $status.error -or $status.result.engine_version -ne '3.2' -or -not $status.result.git_found -or -not $status.result.gh_found) { throw 'Installed migration worker probe did not pass' }
+
           } finally {
             if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
           }
