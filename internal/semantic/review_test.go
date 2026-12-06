@@ -34,3 +34,15 @@ func TestReviewPolicyDispositions(t *testing.T) {
 		})
 	}
 }
+
+func TestReviewRejectsMalformedFullRanking(t *testing.T) {
+	p := ReviewPolicy{Minimum: .65, Margin: .08, Support: 3}
+	q := Member{Folder: "Inbox"}
+	a := FolderScore{Folder: "A", Score: .9, Members: 3}
+	b := FolderScore{Folder: "B", Score: .7, Members: 3}
+	for _, scores := range [][]FolderScore{{a, b, {Folder: "C", Score: .95, Members: 3}}, {a, b, {Folder: "C", Score: math.NaN(), Members: 3}}, {a, b, {Folder: "B", Score: .5, Members: 3}}, {a, {Folder: "a", Score: .7, Members: 3}}, {a, {Folder: "B", Score: .7, Members: 0}}} {
+		if d := p.Evaluate(q, scores, nil, strings.EqualFold); d.Disposition != "invalid scores" || d.Proposed() {
+			t.Fatal(d, scores)
+		}
+	}
+}

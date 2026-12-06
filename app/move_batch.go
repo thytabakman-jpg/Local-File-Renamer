@@ -352,7 +352,7 @@ func (s *session) moveFailure(plan record) string {
 			return outcome.Note
 		}
 		return outcome.Status
-	case plan.Decision == "Location kept" && plan.Note != "":
+	case (plan.Decision == "Move blocked" || plan.Decision == "Location kept") && plan.Note != "":
 		return plan.Note
 	default:
 		return ""

@@ -22,6 +22,7 @@ type inspection struct {
 	Checklist                                  []classificationCheck `json:",omitempty"`
 	OnlineMS                                   int64                 `json:",omitempty"`
 	Location                                   *locationEvidence     `json:",omitempty"`
+	LocationConfirmed                          bool                  `json:",omitempty"`
 	PromptMS                                   int64                 `json:",omitempty"`
 	GenerationMS                               int64                 `json:",omitempty"`
 	ModelTrace                                 bool                  `json:",omitempty"`

@@ -15,6 +15,9 @@ const semanticSortMinMargin = 0.08
 const semanticSortMaxFiles = 2000
 const semanticSortMaxQueries = 500
 
+// Use the existing query ceiling for a separate bounded witness challenge.
+const semanticSortMaxReferenceChecks = semanticSortMaxQueries
+
 type semanticSortProposal struct {
 	query     semanticDocument
 	target    semanticFolderScore
@@ -23,12 +26,40 @@ type semanticSortProposal struct {
 	witnesses []semanticDocument
 }
 
+// Saved runs without the explicit positive marker are not admitted as anchors.
+// This is a conservative evidence gate, not a proof of placement correctness.
+func semanticAnchorEligible(s *session, i int) bool {
+	if i < 0 || i >= s.fileCount || i >= len(s.plans) || i >= len(s.manifest.Items) || s.excluded[i] || s.autoCompleted[i] {
+		return false
+	}
+	p := s.plans[i]
+	return p.Decision == "Location kept" && p.Inspection.LocationConfirmed && p.Move == nil &&
+		p.Note == "" && p.Stamp.ID != "" && !s.manifest.Items[i].Skip && !s.manifest.Items[i].Folder &&
+		s.outcomes[i].Type == ""
+}
+
 func semanticSortEligible(s *session, i int) bool {
 	if i < s.applyThrough || i >= s.fileCount || i >= len(s.plans) || s.excluded[i] || s.autoCompleted[i] {
 		return false
 	}
 	p := s.plans[i]
 	return p.Type == "plan" && p.Move == nil && p.Decision == "Needs review" && p.Stamp.ID != "" && !s.manifest.Items[i].Skip && s.outcomes[i].Type == ""
+}
+
+// Reuse the frozen embedding pool, but leave the reference itself and exact
+// evidence copies out. A strong alternate folder is a counterexample to using
+// the reference uncritically. No counterexample is not proof of correctness.
+func semanticReferenceConflict(reference semanticDocument, admitted []semanticDocument) bool {
+	var others []semanticMember
+	signature := strings.Join(reference.segments, "\x00")
+	for _, m := range admitted {
+		if m.member.FileID == reference.member.FileID || strings.Join(m.segments, "\x00") == signature {
+			continue
+		}
+		others = append(others, m.member)
+	}
+	scores := rankSemanticFolders(reference.member, others)
+	return defaultSemanticReviewPolicy().evaluate(reference.member, scores, nil).proposed()
 }
 
 // Use the saved opted-in evidence. Collect and embed once for all unresolved
@@ -71,7 +102,7 @@ func semanticSortCandidatesWithDiagnostics(ctx context.Context, s *session,
 	// the reference profiles. Unresolved or proposed moves are not anchors.
 	var anchors []semanticDocument
 	for _, d := range documents {
-		if s.plans[d.index].Decision == "Location kept" && s.plans[d.index].Move == nil && !s.excluded[d.index] {
+		if semanticAnchorEligible(s, d.index) {
 			anchors = append(anchors, d)
 		}
 	}
@@ -81,7 +112,7 @@ func semanticSortCandidatesWithDiagnostics(ctx context.Context, s *session,
 		folders[d.member.Folder] = true
 	}
 	if len(folders) < 2 {
-		deferrals["insufficient alternatives"] += queryCount
+		deferrals["insufficient positively supported reference folders"] += queryCount
 		return nil, queryCount, nil
 	}
 	docs := append([]semanticDocument(nil), profiles...)
@@ -102,6 +133,7 @@ func semanticSortCandidatesWithDiagnostics(ctx context.Context, s *session,
 		}
 	}
 	var proposals []semanticSortProposal
+	referenceChecks := map[int]bool{}
 	for _, d := range documents {
 		if err := ctx.Err(); err != nil {
 			return nil, queryCount, err
@@ -130,10 +162,39 @@ func semanticSortCandidatesWithDiagnostics(ctx context.Context, s *session,
 			continue
 		}
 		p := semanticSortProposal{query: q, target: assessment.best, runnerUp: assessment.runner, basis: assessment.disposition}
+		blocked := ""
 		for _, score := range scores[:2] {
 			for _, path := range score.Witnesses {
-				p.witnesses = append(p.witnesses, witnessByPath[path])
+				if err := ctx.Err(); err != nil {
+					return nil, queryCount, err
+				}
+				w, exists := witnessByPath[path]
+				if !exists || !semanticAnchorEligible(s, w.index) || !semanticDocumentCurrent(s, w) {
+					blocked = "stale or unavailable evidence"
+					break
+				}
+				conflict, checked := referenceChecks[w.index]
+				if !checked {
+					if len(referenceChecks) >= semanticSortMaxReferenceChecks {
+						blocked = "reference audit budget exhausted"
+						break
+					}
+					conflict = semanticReferenceConflict(w, admitted)
+					referenceChecks[w.index] = conflict
+				}
+				if conflict {
+					blocked = "conflicting reference placement"
+					break
+				}
+				p.witnesses = append(p.witnesses, w)
 			}
+			if blocked != "" {
+				break
+			}
+		}
+		if blocked != "" {
+			deferrals[blocked]++
+			continue
 		}
 		proposals = append(proposals, p)
 	}
@@ -146,7 +207,7 @@ func (s *session) semanticMoveRecord(p semanticSortProposal) (record, bool) {
 		return record{}, false
 	}
 	for _, w := range p.witnesses {
-		if !semanticDocumentCurrent(s, w) {
+		if !semanticAnchorEligible(s, w.index) || !semanticDocumentCurrent(s, w) {
 			return record{}, false
 		}
 	}
@@ -166,7 +227,7 @@ func (s *session) semanticMoveRecord(p semanticSortProposal) (record, bool) {
 	}
 	check := prior.Inspection
 	check.AIContribution = joinNote(check.AIContribution, p.basis)
-	reason := fmt.Sprintf("Semantic review suggestion: %s scored %.3f versus %.3f for the next folder; %d distinct destination members. Review before applying; similarity is not destination correctness.", filepath.Base(p.target.Folder), p.target.Score, p.runnerUp, p.target.Members)
+	reason := fmt.Sprintf("Semantic review suggestion: %s scored %.3f versus %.3f for the next folder; %d distinct destination members. No strong alternative was found in the bounded reference challenge; review before applying, because similarity is not destination correctness.", filepath.Base(p.target.Folder), p.target.Score, p.runnerUp, p.target.Members)
 	d := decision{Name: filepath.Base(prior.Path), Folder: p.target.Folder, Kind: prior.Kind, Note: prior.Note, Reason: joinNote(prior.Reason, reason), Inspection: check}
 	r := s.buildMoveSuggestion(i, d, p.query.stamp, true)
 	if r.Move == nil || r.Move.NewFolder {

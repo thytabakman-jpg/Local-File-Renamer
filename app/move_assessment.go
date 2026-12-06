@@ -100,6 +100,8 @@ func inspectLocation(ctx context.Context, s *session, assess assessFile, opts sc
 		d.Reason = joinNote(d.Reason, detail)
 	}
 	check.Location = choice.Evidence
+	// A fallback keep, blocked move or failed assessment is not positive placement evidence.
+	check.LocationConfirmed = choice.Clear && choice.KeepEvidence && choice.Path == "" && d.Outcome == ""
 	d.Inspection = check
 	return d
 }
@@ -125,6 +127,9 @@ func (s *session) buildMoveSuggestion(index int, d decision, st stamp, revision 
 		}
 		return r
 	}
+	// Never retain a prior positive-placement marker on a proposed or blocked move.
+	r.Inspection.LocationConfirmed = false
+	r.Decision = "Move blocked"
 	if !within(s.manifest.Root, d.Folder) {
 		r.Note = "The destination is outside the selected folder"
 		return r
