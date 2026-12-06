@@ -32,8 +32,16 @@ func (p ReviewPolicy) Evaluate(query Member, scores []FolderScore, lexical *Lexi
 		return d
 	}
 	d.Best, d.Runner = scores[0], scores[1].Score
+	seen := map[string]bool{}
+	for i, score := range scores {
+		if score.Folder == "" || score.Members < 1 || math.IsNaN(score.Score) || math.IsInf(score.Score, 0) || seen[score.Folder] || (i > 0 && scores[i-1].Score < score.Score) {
+			d.Disposition = "invalid scores"
+			return d
+		}
+		seen[score.Folder] = true
+	}
 	switch {
-	case math.IsNaN(d.Best.Score) || math.IsNaN(d.Runner) || math.IsInf(d.Best.Score, 0) || math.IsInf(d.Runner, 0) || d.Best.Score < d.Runner:
+	case samePath(d.Best.Folder, scores[1].Folder):
 		d.Disposition = "invalid scores"
 	case samePath(d.Best.Folder, query.Folder):
 		d.Disposition = "current location preferred"

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -74,7 +75,7 @@ func TestSemanticSorterAddsOnlyReviewableMoves(t *testing.T) {
 		if err = s.saveRunEvidence(i, st, evidence{Text: string(body)}, decision{Name: filepath.Base(item.Path), Outcome: outcome}); err != nil {
 			t.Fatal(err)
 		}
-		if err = s.append(record{Type: "plan", Index: i, Path: item.Path, Stamp: st, Decision: outcome}); err != nil {
+		if err = s.append(record{Type: "plan", Index: i, Path: item.Path, Stamp: st, Decision: outcome, Inspection: inspection{LocationConfirmed: outcome == "Location kept"}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -110,5 +111,134 @@ func TestSemanticSorterAddsOnlyReviewableMoves(t *testing.T) {
 	}
 	if _, ok = s.semanticMoveRecord(p[0]); ok {
 		t.Fatal("existing proposal was overwritten")
+	}
+}
+
+func TestSemanticAnchorRequiresPositivePlacementEvidence(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	path := filepath.Join(root, "Reference.txt")
+	writeTestFile(t, path, "Reference evidence")
+	opts := defaultSettings()
+	s, err := createSession(context.Background(), home, root, manifest{Preview: true, Partial: true, Settings: &opts, Operation: scanMove})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	i := -1
+	for j, item := range s.manifest.Items {
+		if samePath(item.Path, path) {
+			i = j
+			break
+		}
+	}
+	if i < 0 || i >= s.fileCount {
+		t.Fatal("missing file")
+	}
+	st, err := fingerprint(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.plans = make([]record, len(s.manifest.Items))
+	base := record{Type: "plan", Index: i, Path: path, Stamp: st, Decision: "Location kept", Inspection: inspection{LocationConfirmed: true}}
+	cases := []struct {
+		name   string
+		change func(*record)
+		want   bool
+	}{
+		{"confirmed", func(*record) {}, true},
+		{"legacy or fallback", func(p *record) { p.Inspection.LocationConfirmed = false }, false},
+		{"blocked move", func(p *record) { p.Decision = "Move blocked"; p.Note = "Destination unavailable" }, false},
+		{"legacy blocked move", func(p *record) { p.Note = "Destination unavailable" }, false},
+		{"proposed move", func(p *record) { p.Move = &move{} }, false},
+		{"unresolved", func(p *record) { p.Decision = "Needs review" }, false},
+		{"stampless", func(p *record) { p.Stamp = stamp{} }, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := base
+			c.change(&p)
+			s.plans[i] = p
+			if got := semanticAnchorEligible(s, i); got != c.want {
+				t.Fatalf("got %v want %v", got, c.want)
+			}
+		})
+	}
+	s.plans[i] = base
+	s.excluded[i] = true
+	if semanticAnchorEligible(s, i) {
+		t.Fatal("excluded anchor")
+	}
+	delete(s.excluded, i)
+	s.outcomes[i] = record{Type: "single-error"}
+	if semanticAnchorEligible(s, i) {
+		t.Fatal("failed anchor")
+	}
+}
+
+func TestSemanticReferenceChallenge(t *testing.T) {
+	makeDoc := func(id, folder, text string, dim int) semanticDocument {
+		return semanticDocument{member: semanticMember{FileID: id, Path: id, Folder: folder, Vectors: []semanticVector{semanticTestVector(dim)}}, segments: []string{text}}
+	}
+	q := makeDoc("misplaced", "A", "wrong topic", 1)
+	docs := []semanticDocument{q, makeDoc("a1", "A", "alpha one", 0), makeDoc("a2", "A", "alpha two", 0), makeDoc("b1", "B", "beta one", 1), makeDoc("b2", "B", "beta two", 1), makeDoc("b3", "B", "beta three", 1)}
+	if !semanticReferenceConflict(q, docs) {
+		t.Fatal("missed alternative with independent lexical/embedding modality")
+	}
+	if semanticReferenceConflict(docs[1], docs) {
+		t.Fatal("challenged consistent placement")
+	}
+	// An exact text copy cannot fill the missing third supporting member.
+	docs[5].segments = q.segments
+	if semanticReferenceConflict(q, docs) {
+		t.Fatal("duplicate evidence counted as independent support")
+	}
+}
+
+func TestRepresentativeSemanticDocumentsPreservesCapAndCoverage(t *testing.T) {
+	var docs []semanticDocument
+	for i := 0; i < 40; i++ {
+		id := fmt.Sprintf("%02d", i)
+		docs = append(docs, semanticDocument{member: semanticMember{Path: id, FileID: id, Folder: "A"}, segments: []string{"common topic " + id}})
+	}
+	docs = append(docs, semanticDocument{member: semanticMember{Path: "zz", FileID: "zz", Folder: "A"}, segments: []string{"unique research mathematics"}}, semanticDocument{member: semanticMember{Path: "zzz", FileID: "zzz", Folder: "A"}, segments: []string{"unique research mathematics"}})
+	selected, skipped := representativeSemanticDocuments(docs)
+	if len(selected) != 40 || skipped != 2 || selected[39].member.Path != "zz" {
+		t.Fatalf("unexpected selection: %d %d %+v", len(selected), skipped, selected)
+	}
+}
+
+func TestBlockedMoveIsNotConfirmedLocation(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	path := filepath.Join(root, "Reference.txt")
+	writeTestFile(t, path, "Reference evidence")
+	opts := defaultSettings()
+	s, err := createSession(context.Background(), home, root, manifest{Preview: true, Partial: true, Settings: &opts, Operation: scanMove})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	i := -1
+	for j, item := range s.manifest.Items {
+		if samePath(item.Path, path) {
+			i = j
+			break
+		}
+	}
+	if i < 0 {
+		t.Fatal("missing file")
+	}
+	st, err := fingerprint(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := decision{Folder: t.TempDir(), Inspection: inspection{LocationConfirmed: true}}
+	r := s.buildMoveSuggestion(i, d, st, false)
+	if r.Decision != "Move blocked" || r.Inspection.LocationConfirmed || r.Move != nil || s.moveFailure(r) == "" {
+		t.Fatalf("blocked move lost its distinct status: %+v", r)
+	}
+	legacy := r
+	legacy.Decision = "Location kept"
+	if s.moveFailure(legacy) == "" {
+		t.Fatal("legacy failure receipt lost")
 	}
 }

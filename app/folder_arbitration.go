@@ -52,7 +52,7 @@ func semanticSortWinner(query semanticMember, scores []semanticFolderScore) (sem
 // Summarize in a deterministic order; retain no separate historical report.
 func summarizeFolderDeferrals(counts map[string]int) string {
 	var out []string
-	for _, reason := range []string{"insufficient alternatives", "invalid scores", "current location preferred", "insufficient distinct witnesses", "weak or ambiguous semantic evidence", "conflicting saved folder evidence", "stale or unavailable evidence", "proposal no longer admissible"} {
+	for _, reason := range []string{"insufficient positively supported reference folders", "insufficient alternatives", "invalid scores", "current location preferred", "insufficient distinct witnesses", "weak or ambiguous semantic evidence", "conflicting saved folder evidence", "conflicting reference placement", "reference audit budget exhausted", "stale or unavailable evidence", "proposal no longer admissible"} {
 		if n := counts[reason]; n > 0 {
 			out = append(out, reason+": "+strconv.Itoa(n))
 		}

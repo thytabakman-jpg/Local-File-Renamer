@@ -189,6 +189,7 @@ type locationEvidence struct {
 type locationChoice struct {
 	Path, Reason string
 	Clear, New   bool
+	KeepEvidence bool
 	Evidence     *locationEvidence
 }
 
@@ -272,7 +273,7 @@ func (f *folderIndex) location(path string, e evidence, a assessment, usedAI boo
 	if f.allPaths != nil {
 		switch {
 		case keep >= 5 && keep >= best.Score+2 && current != nil && slices.ContainsFunc(current.name, func(word string) bool { return shared[word] }):
-			choice.Clear = true
+			choice.Clear, choice.KeepEvidence = true, true
 			choice.Reason = f.matchReason(dir, words, "The current folder")
 		case best.Path == "":
 			choice.Reason = "There is no other existing folder in the scan scope"

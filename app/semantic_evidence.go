@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"localrenamer/internal/semantic"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -37,20 +38,43 @@ func semanticDocumentCurrent(s *session, d semanticDocument) bool {
 func representativeSemanticDocuments(documents []semanticDocument) ([]semanticDocument, int) {
 	sorted := append([]semanticDocument(nil), documents...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].member.Path < sorted[j].member.Path })
-	counts := map[string]int{}
-	seen := map[string]bool{}
-	samples := map[string]bool{}
-	var profiles []semanticDocument
+	seen, samples := map[string]bool{}, map[string]bool{}
+	groups := map[string][]semanticDocument{}
 	for _, d := range sorted {
 		identity := d.member.Folder + "\x00" + d.member.FileID
 		signature := d.member.Folder + "\x00" + semanticInputKey(strings.Join(d.segments, "\x00"))
-		if seen[identity] || samples[signature] || counts[d.member.Folder] >= maxFolderSamples {
+		if seen[identity] || samples[signature] {
 			continue
 		}
 		seen[identity], samples[signature] = true, true
-		counts[d.member.Folder]++
-		profiles = append(profiles, d)
+		groups[d.member.Folder] = append(groups[d.member.Folder], d)
 	}
+	var profiles []semanticDocument
+	for _, group := range groups {
+		if len(group) <= maxFolderSamples {
+			profiles = append(profiles, group...)
+			continue
+		}
+		features := map[string][]string{}
+		for _, d := range group {
+			features[d.member.Path] = topicWords(strings.Join(d.segments, " "))
+		}
+		selected, err := semantic.CoverageSample(features, maxFolderSamples)
+		if err != nil { // Invalid feature identity cannot license a new policy.
+			profiles = append(profiles, group[:maxFolderSamples]...)
+			continue
+		}
+		keep := map[string]bool{}
+		for _, id := range selected {
+			keep[id] = true
+		}
+		for _, d := range group {
+			if keep[d.member.Path] {
+				profiles = append(profiles, d)
+			}
+		}
+	}
+	sort.Slice(profiles, func(i, j int) bool { return profiles[i].member.Path < profiles[j].member.Path })
 	return profiles, len(sorted) - len(profiles)
 }
 
