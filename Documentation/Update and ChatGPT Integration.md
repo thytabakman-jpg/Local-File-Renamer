@@ -108,7 +108,7 @@ The governing goal is one stable ChatGPT integration that remains usable while t
 - Declared responsibility ownership resolved for the eight obligations in this integration slice. Ownership authority and inventory completeness remain OPEN declarations, not independent proof.
 - The declared eight-unit hierarchy received eight reviews; two units carry improvement findings: plugin workflow discovery and the MCP application/tool-discovery boundary.
 - The dependency graph contains no declared cycle.
-- The preferred successor is the existing stable-launcher adapter. A remote relay is outside this goal and would add an unnecessary service and security boundary.
+- The preferred architecture candidate is the existing stable-launcher adapter, conditional on private local-executor eligibility and a passing ordinary-Chat desktop witness. Architect's route-complexity audit remains OPEN: the local STDIO candidate is not yet admitted as feasible, the documented local marketplace route does not satisfy ordinary Chat, and remote custom MCP/new GPT Actions are unavailable as Plus-plan fallbacks under current documentation.
 - The remaining architecture blockers are actual ChatGPT Desktop local STDIO execution and post-upgrade tool rediscovery. Both require host-level witnesses.
 
 **ICC — `OPEN` after guarded read-only orchestration**
