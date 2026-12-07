@@ -76,6 +76,27 @@ Keep these version dimensions independent:
 
 The application release is not promoted as a verified ChatGPT integration until the final desktop smoke test passes. Source-level architecture and package tests do not substitute for that host witness.
 
+### ChatGPT host eligibility gate
+
+The plugin package and its private account record are prepared, but they do not prove that this account has local STDIO execution enabled in ordinary ChatGPT Desktop Chat.
+
+Current OpenAI platform documentation establishes these boundaries:
+
+- A desktop-only plugin with a local STDIO MCP server runs on the user's computer, can be installed from the ChatGPT desktop app, and can be mentioned only in locally running threads. Local MCP submissions to the public plugin directory are restricted to approved partners.
+- Local marketplace installation is documented for Work mode or Codex in the ChatGPT desktop app. That route does not satisfy the ordinary-Chat requirement.
+- Custom MCP server connections on ChatGPT web are currently listed for Business and Enterprise/Edu. The user's current Plus plan is not listed.
+- New GPT creation is unavailable on personal ChatGPT accounts, so a newly created GPT Actions wrapper is not a valid Plus-plan fallback.
+
+Therefore:
+
+1. Keep the existing private, user-scoped plugin package and its stable launcher adapter. Do not publish it or expose a remote filesystem endpoint.
+2. Treat local STDIO execution in ordinary ChatGPT Desktop as an OPEN eligibility/test gate until the user installs/enables the private plugin in Desktop and a fresh ordinary Chat thread completes MCP initialization, live tool discovery and a harmless capabilities call.
+3. If Desktop rejects local execution, determine whether this private account plugin can be granted local-executor eligibility or whether OpenAI partner allowlisting is required. Do not claim the plugin works merely because its package exists in the account.
+4. Do not substitute a Work/Codex local marketplace or a public HTTPS tunnel and call that the requested solution. Those are different host surfaces and security/plan requirements.
+5. After the first successful connection, verify the same plugin after an application upgrade. The new session must discover the updated app tool list through the stable launcher without a plugin download.
+
+This is a platform boundary, not an application-code defect. The application adapter remains ready for the supported local host path, but ordinary-Chat operational status stays OPEN until the desktop witness passes.
+
 ### Architecture decision record — 2026-12-07
 
 **GOAL 2.12 — `CLOSED_RELATIVE`**
