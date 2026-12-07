@@ -76,6 +76,35 @@ Keep these version dimensions independent:
 
 The application release is not promoted as a verified ChatGPT integration until the final desktop smoke test passes. Source-level architecture and package tests do not substitute for that host witness.
 
+### Architecture decision record — 2026-12-07
+
+**GOAL 2.12 — `CLOSED_RELATIVE`**
+
+The governing goal is one stable ChatGPT integration that remains usable while the application and supporting modules are independently upgraded. Compatible application releases do not require a plugin ZIP download or plugin recreation. The integration uses ordinary ChatGPT Desktop Chat, the existing authenticated local MCP launcher, current tool discovery and the application's safety controls. The goal is relative to the explicit candidate frame and constraints recorded in the native GOAL invocation; it does not claim that the desktop host test has passed.
+
+**Architect 2.16 — `OPEN`**
+
+- Declared responsibility ownership resolved for the eight obligations in this integration slice. Ownership authority and inventory completeness remain OPEN declarations, not independent proof.
+- The declared eight-unit hierarchy received eight reviews; two units carry improvement findings: plugin workflow discovery and the MCP application/tool-discovery boundary.
+- The dependency graph contains no declared cycle.
+- The preferred successor is the existing stable-launcher adapter. A remote relay is outside this goal and would add an unnecessary service and security boundary.
+- The remaining architecture blockers are actual ChatGPT Desktop local STDIO execution and post-upgrade tool rediscovery. Both require host-level witnesses.
+
+**ICC — `OPEN` after bounded read-only orchestration**
+
+The native ICC controller completed five read-only actions: GOAL recovery, Architect assessment, ownership audit, stable-upgrade-path inspection and host-capability inspection. Its independent completion challenge introduced four additional obligations:
+
+| Obligation | Disposition |
+|---|---|
+| Canonical plugin source in GitHub | ADDRESSED on this branch |
+| Live tool discovery in the plugin skill | ADDRESSED in plugin v1.1.0 |
+| Actual ordinary ChatGPT Desktop local execution | OPEN; requires desktop-host test |
+| Tool-schema refresh after an app upgrade | OPEN; requires post-upgrade desktop test |
+
+ICC's read-only capability boundary was preserved. Repository and account-plugin mutations were performed through their explicitly authorized host tools, not by granting ICC filesystem or publication authority.
+
+**Decision:** retain the existing local plugin + stable launcher + application-owned MCP architecture. Do not add a second File Sorter service, a remote filesystem endpoint, or a runtime dependency on Personal-Tools/ICC. Application releases and Personal-Tools modules remain independently versioned. The plugin is updated in place only when its own adapter package or instructions change. A stale host session may need reconnection to refresh tool definitions; that is not a package download.
+
 ## Cross-repository change refresh
 
 Follow Personal-Tools' Tool Documentation Standard, Change-triggered system refresh. A shared operation needs an exact canonical contract, owner, source revision, input/output types, failure cases, and matching tests. Local adapters and application policy remain here. Name is the first candidate: candidate ranking is distinct from filename rendering, Windows path validation and rename execution. A change to either implementation triggers only affected consumers; portable Python distribution and Windows installer qualification are independent. No runtime dependency on GitHub, Python or ChatGPT is added to the local filename operation. No new mandatory tool controller.
