@@ -1,7 +1,7 @@
 {
   "name": "local-file-renamer",
   "version": "1.1.0",
-  "description": "Connect ChatGPT Desktop to the existing Windows Local File Renamer application through its authenticated stable local MCP launcher. Discover the currently installed app's live tools, inspect scans and proposals, and perform explicitly approved operations without duplicating filesystem authority.",
+  "description": "Connect ChatGPT Desktop to the existing Windows Local File Renamer application through its authenticated local MCP launcher. Inspect scans, review naming and move proposals, check duplicates, and perform explicitly approved operations without replacing the installed application or its safety controls.",
   "author": {
     "name": "Tzvi"
   },
