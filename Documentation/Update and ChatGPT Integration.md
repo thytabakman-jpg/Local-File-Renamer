@@ -76,6 +76,21 @@ Keep these version dimensions independent:
 
 The application release is not promoted as a verified ChatGPT integration until the final desktop smoke test passes. Source-level architecture and package tests do not substitute for that host witness.
 
+### Adapter contract qualification record — 2026-12-07
+
+The source and package contract were qualified on the private self-hosted Windows X64 Desktop runner against Local-File-Renamer commit `cae8f8290d9e796a874db85a0bf20860a3b67240`.
+
+- Python adapter contract tests: 8/8 passed.
+- MCP initialization, protocol negotiation, live `tools/list`, and capability metadata tests: passed.
+- Stable launcher installation and pointer tests: passed.
+- Official Windows Go test suite: passed.
+- `go vet`: passed.
+- Application and stable launcher builds: passed.
+
+The run used a temporary checksum-verified Go 1.27.4 toolchain, a temporary Python runtime, and two bounded Go build threads. It used no paid GitHub-hosted runner, did not install or replace the live app, did not scan or modify user files, and did not run local AI inference.
+
+This qualifies the repository-level adapter contract and Windows application integration. It does not qualify the ChatGPT Desktop local executor, the user's installed application version, or post-upgrade tool rediscovery in an ordinary ChatGPT Desktop conversation. Those remain separate host-level acceptance tests.
+
 ### ChatGPT host eligibility gate
 
 The plugin package and its private account record are prepared, but they do not prove that this account has local STDIO execution enabled in ordinary ChatGPT Desktop Chat.
