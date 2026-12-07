@@ -111,16 +111,22 @@ The governing goal is one stable ChatGPT integration that remains usable while t
 - The preferred successor is the existing stable-launcher adapter. A remote relay is outside this goal and would add an unnecessary service and security boundary.
 - The remaining architecture blockers are actual ChatGPT Desktop local STDIO execution and post-upgrade tool rediscovery. Both require host-level witnesses.
 
-**ICC — `OPEN` after bounded read-only orchestration**
+**ICC — `OPEN` after guarded read-only orchestration**
 
-The native ICC controller completed five read-only actions: GOAL recovery, Architect assessment, ownership audit, stable-upgrade-path inspection and host-capability inspection. Its independent completion challenge introduced four additional obligations:
+The first native ICC run completed five read-only actions and identified four obligations. After the implementation and current OpenAI policy review, a second guarded run completed seven read-only actions: GOAL recovery, Architect assessment, ownership audit, stable-upgrade-path inspection, platform eligibility review, canonical plugin/skill verification and private account release verification.
+
+The second run introduced three remaining obligations:
 
 | Obligation | Disposition |
 |---|---|
 | Canonical plugin source in GitHub | ADDRESSED on this branch |
 | Live tool discovery in the plugin skill | ADDRESSED in plugin v1.1.0 |
-| Actual ordinary ChatGPT Desktop local execution | OPEN; requires desktop-host test |
-| Tool-schema refresh after an app upgrade | OPEN; requires post-upgrade desktop test |
+| Private account plugin release | VERIFIED, same private plugin identity |
+| Ordinary ChatGPT Desktop local STDIO execution | OPEN; requires an actual desktop-host witness |
+| Post-upgrade tool-schema refresh in ordinary Chat | OPEN; requires an app-upgrade witness |
+| Private local-executor eligibility | OPEN; account metadata does not expose this permission |
+
+The platform review also established that public local MCP submissions require approved-partner allowlisting; the documented local marketplace path is Work/Codex, not ordinary Chat; remote custom MCP connections are listed for Business and Enterprise/Edu; and new GPT creation is unavailable on personal Plus accounts. These constraints are documented by [OpenAI's desktop-only plugin guidance](https://developers.openai.com/plugins/deploy/desktop-only), [plugin marketplace guidance](https://developers.openai.com/plugins/build/plugins), and the [custom MCP availability policy](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
 
 ICC's read-only capability boundary was preserved. Repository and account-plugin mutations were performed through their explicitly authorized host tools, not by granting ICC filesystem or publication authority.
 
