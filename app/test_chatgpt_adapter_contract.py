@@ -59,7 +59,7 @@ class ChatGPTAdapterContractTests(unittest.TestCase):
         self.assertIn("renamer_capabilities", self.skill)
         self.assertIn("live tool definitions", self.skill)
         self.assertIn("tools/list", self.skill)
-        self.assertIn("Do not rely on a hard-coded complete tool inventory", self.skill)
+        self.assertIn("do not rely on a hard-coded complete tool inventory", self.skill.lower())
         self.assertNotIn("renamer_scan_results", self.skill)
         self.assertNotIn("renamer_proposals", self.skill)
 
