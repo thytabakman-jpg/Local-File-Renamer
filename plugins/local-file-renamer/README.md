@@ -20,3 +20,5 @@ Update the plugin package only when its own manifests, launcher wrapper, workflo
 ## Local execution
 
 The plugin runs through ChatGPT Desktop's local STDIO support. It is not a remote filesystem endpoint and does not make local files available to ChatGPT web or mobile. The application remains independently usable without ChatGPT.
+
+The public repository copy intentionally omits personal contact email. The account-managed private plugin retains its existing creator identity metadata; this metadata difference does not affect the adapter runtime or its compatibility contract.
