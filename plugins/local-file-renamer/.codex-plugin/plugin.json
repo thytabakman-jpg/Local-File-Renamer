@@ -1,0 +1,28 @@
+{
+  "name": "local-file-renamer",
+  "version": "1.1.0",
+  "description": "Connect ChatGPT Desktop to the existing Windows Local File Renamer application through its authenticated stable local MCP launcher. Discover the currently installed app's live tools, inspect scans and proposals, and perform explicitly approved operations without duplicating filesystem authority.",
+  "author": {
+    "name": "Tzvi"
+  },
+  "keywords": [
+    "windows",
+    "file-management",
+    "file-sorting",
+    "local-mcp",
+    "modular-updates"
+  ],
+  "homepage": "https://github.com/thytabakman-jpg/Local-File-Renamer",
+  "repository": "https://github.com/thytabakman-jpg/Local-File-Renamer",
+  "interface": {
+    "displayName": "Local File Renamer",
+    "shortDescription": "Sort and review local files",
+    "longDescription": "A thin ChatGPT Desktop adapter for the existing Windows Local File Renamer application. It launches the stable per-user MCP launcher, which resolves the active installed application version. The app supplies the current MCP tool schemas and remains the sole filesystem authority, including scope, revision, authorization, journal, apply and undo controls. Compatible app releases do not require a plugin package download.",
+    "developerName": "Tzvi",
+    "category": "Productivity",
+    "defaultPrompt": "Check Local File Renamer's connection, current app version, MCP connection API and readiness. Do not scan or change files until I explicitly authorize the operation.",
+    "capabilities": []
+  },
+  "skills": "./skills",
+  "mcpServers": "./.mcp.json"
+}
