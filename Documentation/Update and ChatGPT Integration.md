@@ -29,6 +29,53 @@ Official references:
 
 For a personal Site, first demonstrate a private published plugin returning a synthetic device status in an independent regular chat. Then prove a local outbound authenticated connection using synthetic data. Do not publish or forward the existing loopback HTTP port directly. Any eventual relay has a narrow typed command allowlist, device binding, scoped roots, short-lived credentials, expiration, replay rejection, idempotency and revocation. Start read-only (version, readiness and aggregate counts); no arbitrary paths, shell, file content, mutations or shared credentials. Add local approval and current revision gates before any mutating capability. Verify rejected unauthorized requests, offline state, stale proposals and disconnects. The local app remains independently usable and retains the last working connection configuration.
 
+
+### Stable adapter and independent upgrade contract
+
+The canonical private-plugin source is [`plugins/local-file-renamer/`](../plugins/local-file-renamer/). The account plugin keeps one stable identity; its package version describes only the adapter manifests and workflow instructions. The plugin does not contain, download, or point to a version-specific application executable.
+
+The execution chain is:
+
+`ChatGPT Desktop` → local plugin `mcp.json` → `scripts/launch-local-renamer.ps1` → stable per-user launcher at `%LOCALAPPDATA%\Programs\Local File Renamer MCP\LocalFileRenamer-MCP.exe` → launcher's `current-installation.txt` target → active versioned `LocalFileRenamer.exe --mcp` → current `tools/list` and authenticated loopback bridge → application-owned filesystem operations.
+
+Ownership is deliberately separated:
+
+- **Plugin package:** display metadata, local process configuration, stable-path wrapper and safe workflow instructions.
+- **Stable launcher and installer:** current installation selection and refresh of the stable launcher/pointer.
+- **Application MCP bridge:** MCP initialization, live tool schemas, capability/version reporting and command admission.
+- **Application:** scan scope, evidence, proposals, revision checks, authorization, journals, filesystem changes and undo.
+- **Personal-Tools:** independent general-purpose reasoning tools and their canonical mathematics/tests. GOAL, Architect and ICC are not runtime dependencies of File Sorter and do not receive filesystem authority.
+- **ChatGPT Desktop:** local process host, current-session tool discovery and conversational interpretation. A local plugin does not expose the user's files to ChatGPT web or mobile.
+
+Keep these version dimensions independent:
+
+| Version dimension | Owner | Change trigger |
+|---|---|---|
+| Plugin package version | `plugins/local-file-renamer/plugin.json` | Adapter manifests, wrapper, skill or compatibility instructions change |
+| Windows app version | `internal/version/version.go` | Application implementation/release changes |
+| MCP connection API | `app/bridge.go:bridgeVersion` and `renamer_capabilities.connection_api` | Externally visible MCP command/schema contract changes |
+| MCP protocol version | `app/bridge_mcp.go` | Protocol negotiation/support changes |
+| Engine/model version | Windows packaging and model qualification | Bundled inference runtime or model changes |
+| Personal-Tools module versions | Each owning tool and portable release | Only that tool's admitted implementation or contract changes |
+
+**Upgrade behavior:**
+
+1. **Compatible application release:** Setup installs the new versioned app and calls `mcplaunch.Install`. That function refreshes the stable launcher at the same path and publishes the active-installation pointer. The existing plugin continues to launch that stable path. No plugin ZIP download, plugin recreation or plugin package update is required.
+2. **Additive MCP tool change:** The application supplies the current tool definitions through `tools/list`; the active ChatGPT connection receives the tool set exposed by that app. If an existing session retains stale definitions, reconnect the plugin or restart ChatGPT Desktop to establish a fresh MCP session. This is a connection refresh, not a plugin download.
+3. **Plugin-only change:** Update the existing private account plugin in place, retaining its plugin ID and audience. The user does not manually download or reinstall a replacement ZIP.
+4. **Breaking MCP contract:** Increment `bridgeVersion`, record the changed inputs/outputs and failure cases, and test the affected adapter. Update the plugin package only when its instructions or launch contract no longer fit. Do not infer compatibility merely from a larger integer; fail closed on an unrecognized or incompatible contract.
+5. **Model/engine or Personal-Tools change:** Refresh only the owning product/module and its affected qualification cone. These changes do not automatically invalidate the ChatGPT adapter.
+
+**Required regression witnesses:**
+
+- The plugin manifests and wrapper contain the stable launcher path, never a versioned app path.
+- Installer qualification proves `mcplaunch.Install` refreshes the stable launcher and active pointer without changing the plugin path.
+- MCP tests prove `initialize` negotiation and that `tools/list` returns the current build's `bridgeTools`.
+- Capability tests preserve the app version, STDIO bridge version, `connection_api` and current tool inventory as separate reported fields.
+- A desktop smoke test verifies the same installed plugin connects to the newly active app after an upgrade, and that a fresh session sees the updated tool schema without downloading the plugin again.
+
+The application release is not promoted as a verified ChatGPT integration until the final desktop smoke test passes. Source-level architecture and package tests do not substitute for that host witness.
+
 ## Cross-repository change refresh
 
 Follow Personal-Tools' Tool Documentation Standard, Change-triggered system refresh. A shared operation needs an exact canonical contract, owner, source revision, input/output types, failure cases, and matching tests. Local adapters and application policy remain here. Name is the first candidate: candidate ranking is distinct from filename rendering, Windows path validation and rename execution. A change to either implementation triggers only affected consumers; portable Python distribution and Windows installer qualification are independent. No runtime dependency on GitHub, Python or ChatGPT is added to the local filename operation. No new mandatory tool controller.
