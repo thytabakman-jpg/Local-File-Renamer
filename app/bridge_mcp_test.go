@@ -14,7 +14,7 @@ func TestMCPInitializeAndToolListUseCurrentApplicationBuild(t *testing.T) {
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`,
 	}
 	var output bytes.Buffer
-	runMCP(t.TempDir(), strings.NewReader(strings.Join(requests, "\n")+"\n"), &output)
+	runMCP(t.TempDir(), strings.NewReader(strings.Join(requests, "\n") + "\n"), &output)
 
 	lines := strings.Split(strings.TrimSpace(output.String()), "\n")
 	if len(lines) != 2 {
@@ -89,7 +89,7 @@ func TestMCPInitializeNegotiatesSupportedProtocolVersions(t *testing.T) {
 	}
 	for i, tc := range cases {
 		t.Run(fmt.Sprintf("case_%d", i), func(t *testing.T) {
-			request := fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":%q}}`+"\n", tc.request)
+			request := fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":%q}}` + "\n", tc.request)
 			var output bytes.Buffer
 			runMCP(t.TempDir(), strings.NewReader(request), &output)
 			var response struct {
