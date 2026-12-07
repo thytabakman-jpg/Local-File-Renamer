@@ -22,3 +22,5 @@ Update the plugin package only when its own manifests, launcher wrapper, workflo
 The plugin runs through ChatGPT Desktop's local STDIO support. It is not a remote filesystem endpoint and does not make local files available to ChatGPT web or mobile. The application remains independently usable without ChatGPT.
 
 The public repository copy intentionally omits personal contact email. The account-managed private plugin retains its existing creator identity metadata; this metadata difference does not affect the adapter runtime or its compatibility contract.
+
+Local STDIO execution in ordinary ChatGPT Desktop is an explicit qualification gate. A private account plugin record is not proof that this account has local-executor eligibility. OpenAI currently limits public local MCP submissions to approved partners; do not treat a Work/Codex local marketplace or a remote tunnel as equivalent to ordinary ChatGPT Chat. Verify installation, MCP initialization, live tool discovery and a harmless capabilities call in the actual desktop host before claiming operational support.
