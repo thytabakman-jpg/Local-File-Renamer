@@ -46,3 +46,24 @@ func TestReviewRejectsMalformedFullRanking(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewRejectsOutOfRangeAndAliasRanking(t *testing.T) {
+	p := ReviewPolicy{Minimum: .65, Margin: .08, Support: 3}
+	q := Member{Folder: "Inbox"}
+	a := FolderScore{Folder: "A", Score: .9, Members: 3}
+	b := FolderScore{Folder: "B", Score: .7, Members: 3}
+	for _, scores := range [][]FolderScore{
+		{{Folder: "A", Score: 2, Members: 3}, b},
+		{a, {Folder: "B", Score: -1.1, Members: 3}},
+		{a, b, {Folder: "a", Score: .5, Members: 3}},
+	} {
+		if d := p.Evaluate(q, scores, nil, strings.EqualFold); d.Proposed() || d.Disposition != "invalid scores" {
+			t.Fatalf("invalid ranking accepted: %+v", d)
+		}
+	}
+	for _, bad := range []ReviewPolicy{{Minimum: math.NaN(), Margin: .08, Support: 3}, {Minimum: .65, Margin: math.NaN(), Support: 3}, {Minimum: .65, Margin: 0, Support: 3}, {Minimum: .65, Margin: .08, Support: 0}} {
+		if d := bad.Evaluate(q, []FolderScore{a, b}, nil, strings.EqualFold); d.Proposed() {
+			t.Fatalf("invalid policy accepted: %+v", d)
+		}
+	}
+}
