@@ -17,6 +17,7 @@ type folderProfile struct {
 	name    []string
 	titles  map[string]int
 	samples int
+	sampledPaths map[string]bool
 }
 
 type folderIndex struct {
@@ -71,6 +72,10 @@ func indexFolders(root string, items []entry) *folderIndex {
 		name := baseName(filepath.Base(item.Path))
 		if meaningful(name) {
 			profile.samples++
+			if profile.sampledPaths == nil {
+				profile.sampledPaths = make(map[string]bool)
+			}
+			profile.sampledPaths[item.Path] = true
 			for _, token := range topicWords(name) {
 				profile.titles[token]++
 			}
@@ -228,8 +233,11 @@ func (f *folderIndex) location(path string, e evidence, a assessment, usedAI boo
 	}
 	current := f.folders[dir]
 	own := make(map[string]bool)
-	for _, word := range topicWords(filename) {
-		own[word] = true
+	// Subtract the query only if its filename actually contributed to the profile.
+	if current != nil && current.sampledPaths[path] {
+		for _, word := range topicWords(filename) {
+			own[word] = true
+		}
 	}
 	shared := make(map[string]bool, len(words))
 	for _, word := range words {

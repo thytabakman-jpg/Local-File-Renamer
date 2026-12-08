@@ -1,0 +1,35 @@
+name: Local sorter architecture and mathematics audit
+on:
+  push:
+    branches: [audit/local-sorter]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: thytabakman-jpg/Personal-Tools
+          ref: e7bd770745312d884ae3e40d8d5a75fea29802de
+          path: canonical-tools
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Execute canonical tools
+        run: python3 tests/repository_audit.py --tools canonical-tools --output repository-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-sorter-mathematical-architecture-audit
+          path: repository-audit.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Regression and static checks
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+          go test -race -count=1 ./app ./internal/semantic
