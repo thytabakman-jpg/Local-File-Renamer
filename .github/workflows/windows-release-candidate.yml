@@ -315,7 +315,9 @@ jobs:
               # Only documentation and this release policy may differ without a new installer.
               # Compare against the immutable release, not just the previous commit.
               git -C .. diff --quiet "$release_source" "$GITHUB_SHA" -- . \
-                ':(exclude)README.md' ':(exclude).github/workflows/windows-release-candidate.yml' || {
+                ':(top,exclude,literal)README.md' \
+                ':(top,exclude,literal)GitHub Migration Integration v1.md' \
+                ':(top,exclude,literal).github/workflows/windows-release-candidate.yml' || {
                 echo "Existing version refers to different application or distribution source; increment the version"
                 exit 1
               }
