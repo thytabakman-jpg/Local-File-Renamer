@@ -21,14 +21,15 @@ type folderProfile struct {
 }
 
 type folderIndex struct {
-	root         string
-	folders      map[string]*folderProfile
-	children     map[string][]string
-	nearby       map[string][]string
-	allPaths     []string
-	topics       map[string]int
-	topicLabels  map[string]string
-	topicAliases map[string]map[string]int
+	root            string
+	folders         map[string]*folderProfile
+	children        map[string][]string
+	nearby          map[string][]string
+	allPaths        []string
+	lexicalPostings map[string][]string
+	topics          map[string]int
+	topicLabels     map[string]string
+	topicAliases    map[string]map[string]int
 }
 
 func topicWords(s string) []string {
@@ -251,7 +252,7 @@ func (f *folderIndex) location(path string, e evidence, a assessment, usedAI boo
 	}
 	keep := current.score(shared, own)
 	var best, second folderMatch
-	for _, candidate := range f.candidates(dir) {
+	for _, candidate := range f.lexicalCandidates(dir, shared) {
 		if samePath(candidate, dir) {
 			continue
 		}
@@ -321,6 +322,7 @@ func (f *folderIndex) enableMoveScan(items []entry) {
 		f.allPaths = append(f.allPaths, path)
 	}
 	sort.Strings(f.allPaths)
+	f.buildLexicalPostings()
 	f.topics = make(map[string]int)
 	f.topicLabels = make(map[string]string)
 	f.topicAliases = make(map[string]map[string]int)
