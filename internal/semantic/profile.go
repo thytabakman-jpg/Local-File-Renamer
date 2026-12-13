@@ -79,7 +79,11 @@ func RankFolders(query Member, members []Member) []FolderScore {
 		path  string
 		score float64
 	}
-	groups := map[string][]hit{}
+	type group struct {
+		count int
+		best  [3]hit
+	}
+	groups := map[string]*group{}
 	seen := map[string]bool{}
 	for _, member := range members {
 		if member.FileID == "" || member.FileID == query.FileID || !validVectors(member.Vectors, dimension) {
@@ -90,19 +94,29 @@ func RankFolders(query Member, members []Member) []FolderScore {
 			continue
 		}
 		seen[key] = true
-		groups[member.Folder] = append(groups[member.Folder], hit{member.Path, memberScore(query.Vectors, member.Vectors)})
+		g := groups[member.Folder]
+		if g == nil {
+			g = &group{}
+			groups[member.Folder] = g
+		}
+		h := hit{member.Path, memberScore(query.Vectors, member.Vectors)}
+		// Maintain only the three leading witnesses in the same order as the
+		// former full sort: descending score, then ascending path.
+		n := min(3, g.count)
+		g.count++
+		for i := 0; i < min(3, n+1); i++ {
+			if i == n || h.score > g.best[i].score || (h.score == g.best[i].score && h.path < g.best[i].path) {
+				copy(g.best[i+1:], g.best[i:min(n, 2)])
+				g.best[i] = h
+				break
+			}
+		}
 	}
 	out := make([]FolderScore, 0, len(groups))
-	for folder, hits := range groups {
-		sort.Slice(hits, func(i, j int) bool {
-			if hits[i].score != hits[j].score {
-				return hits[i].score > hits[j].score
-			}
-			return hits[i].path < hits[j].path
-		})
-		s := FolderScore{Folder: folder, Members: len(hits)}
-		n := min(3, len(hits))
-		for _, h := range hits[:n] {
+	for folder, g := range groups {
+		s := FolderScore{Folder: folder, Members: g.count}
+		n := min(3, g.count)
+		for _, h := range g.best[:n] {
 			s.Score += h.score
 			s.Witnesses = append(s.Witnesses, h.path)
 		}
