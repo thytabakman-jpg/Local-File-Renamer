@@ -28,17 +28,26 @@ type ReviewDecision struct {
 
 func (p ReviewPolicy) Evaluate(query Member, scores []FolderScore, lexical *LexicalEvidence, samePath func(string, string) bool) ReviewDecision {
 	d := ReviewDecision{Disposition: "insufficient alternatives"}
+	if samePath == nil || math.IsNaN(p.Minimum) || math.IsInf(p.Minimum, 0) || p.Minimum < -1 || p.Minimum > 1 ||
+		math.IsNaN(p.Margin) || math.IsInf(p.Margin, 0) || p.Margin <= 0 || p.Margin > 2 || p.Support < 1 {
+		d.Disposition = "invalid scores"
+		return d
+	}
 	if len(scores) < 2 {
 		return d
 	}
 	d.Best, d.Runner = scores[0], scores[1].Score
-	seen := map[string]bool{}
 	for i, score := range scores {
-		if score.Folder == "" || score.Members < 1 || math.IsNaN(score.Score) || math.IsInf(score.Score, 0) || seen[score.Folder] || (i > 0 && scores[i-1].Score < score.Score) {
+		if score.Folder == "" || score.Members < 1 || math.IsNaN(score.Score) || math.IsInf(score.Score, 0) || score.Score < -1 || score.Score > 1 || (i > 0 && scores[i-1].Score < score.Score) {
 			d.Disposition = "invalid scores"
 			return d
 		}
-		seen[score.Folder] = true
+		for _, prior := range scores[:i] {
+			if samePath(prior.Folder, score.Folder) {
+				d.Disposition = "invalid scores"
+				return d
+			}
+		}
 	}
 	switch {
 	case samePath(d.Best.Folder, scores[1].Folder):

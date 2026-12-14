@@ -31,14 +31,16 @@ func validVectors(vectors []Vector, dimension int) bool {
 		if len(vector) != dimension {
 			return false
 		}
-		nonzero := false
+		var normSquared float64
 		for _, value := range vector {
 			if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
 				return false
 			}
-			nonzero = nonzero || value != 0
+			v := float64(value)
+			normSquared += v * v
 		}
-		if !nonzero {
+		// Float32 normalization introduces rounding error, not arbitrary scale.
+		if math.Abs(normSquared-1) > 1e-5 {
 			return false
 		}
 	}
@@ -59,6 +61,7 @@ func memberScore(query, member []Vector) float64 {
 			for i, x := range q {
 				score += float64(x) * float64(v[i])
 			}
+			score = max(-1, min(1, score))
 			if score > best {
 				best = score
 			}
@@ -82,7 +85,7 @@ func RankFolders(query Member, members []Member) []FolderScore {
 	groups := map[string][]hit{}
 	seen := map[string]bool{}
 	for _, member := range members {
-		if member.FileID == "" || member.FileID == query.FileID || !validVectors(member.Vectors, dimension) {
+		if member.Folder == "" || member.FileID == "" || member.FileID == query.FileID || !validVectors(member.Vectors, dimension) {
 			continue
 		}
 		key := member.Folder + "\x00" + member.FileID
