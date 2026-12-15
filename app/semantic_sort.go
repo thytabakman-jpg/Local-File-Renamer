@@ -43,7 +43,13 @@ func semanticSortEligible(s *session, i int) bool {
 		return false
 	}
 	p := s.plans[i]
-	return p.Type == "plan" && p.Move == nil && p.Decision == "Needs review" && p.Stamp.ID != "" && !s.manifest.Items[i].Skip && s.outcomes[i].Type == ""
+	// A failed generative assessment can leave usable text. The explicitly
+	// requested embedding route may then help without repeating that model.
+	// Source/identity failures and non-text cases are not admitted this way.
+	unresolved := p.Decision == "Needs review" || p.Decision == "Analysis failed" &&
+		p.Inspection.AIContribution == "Analysis failed" && p.Inspection.Text && !p.Inspection.LocationConfirmed
+	return p.Type == "plan" && p.Move == nil && unresolved && p.Stamp.ID != "" &&
+		!s.manifest.Items[i].Skip && !s.manifest.Items[i].Folder && s.outcomes[i].Type == ""
 }
 
 // Reuse the frozen embedding pool, but leave the reference itself and exact

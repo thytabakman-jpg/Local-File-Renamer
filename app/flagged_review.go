@@ -117,7 +117,7 @@ func (a *application) recommendedNames(ctx context.Context, id string, revision 
 	if err = checkFlaggedFile(s.manifest.Root, plan); err != nil {
 		return nil, err
 	}
-	e := prepareEvidence(ctx, plan.Path, filepath.Base(plan.Path), "", plan.Stamp, useAI, opts).Evidence
+	e := prepareEvidence(ctx, plan.Path, filepath.Base(plan.Path), "", plan.Stamp, useAI, opts, s.manifest.Operation).Evidence
 	engine := scanModel{app: a, session: s, settings: opts}
 	defer engine.end()
 	ctx, cancel := context.WithCancel(ctx)

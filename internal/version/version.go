@@ -1,4 +1,4 @@
 // Package version defines the application release version.
 package version
 
-const Current = "4.18"
+const Current = "4.19"

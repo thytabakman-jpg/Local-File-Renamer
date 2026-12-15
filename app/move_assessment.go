@@ -7,6 +7,28 @@ import (
 	"time"
 )
 
+// For a move, ambiguity is a location-evidence problem, not a filename problem.
+// Read configured native PDF text before considering the more expensive OCR route.
+func prepareLocationEvidence(ctx context.Context, s *session, opts scanSettings, path string, pre *preparedEvidence) {
+	if pre.Deepened || opts.Evidence.DeepenOn != "sparse_or_ambiguous" ||
+		!strings.EqualFold(extension(path), ".pdf") || opts.Evidence.ExtraPDFPages == 0 || ctx.Err() != nil ||
+		s.sortIndex.proposedLocation(path, pre.Evidence, assessment{}, false).Clear {
+		return
+	}
+	started := time.Now()
+	if addPDFEvidence(ctx, path, opts, pre) {
+		pre.LocationFollowup = "Read later PDF pages"
+		if s.sortIndex.proposedLocation(path, pre.Evidence, assessment{}, false).Clear {
+			pre.LocationFollowup += " and resolved the folder decision"
+		}
+	} else {
+		pre.LocationFollowup = "Later PDF pages supplied no readable text"
+	}
+	pre.ReadMS += elapsedMS(started)
+	// An earlier cached assessment was based on different input.
+	pre.Reused = false
+}
+
 func inspectLocation(ctx context.Context, s *session, assess assessFile, opts scanSettings, path, name, cacheName string,
 	pre preparedEvidence, e evidence, ocr string, ocrMS int64, ocrErr error, refresh bool, captured ...*evidence) decision {
 	defer func() {
@@ -14,27 +36,12 @@ func inspectLocation(ctx context.Context, s *session, assess assessFile, opts sc
 			*captured[0] = e
 		}
 	}()
+	pre.Evidence = e
+	prepareLocationEvidence(ctx, s, opts, path, &pre)
+	e = pre.Evidence
 	choice := s.sortIndex.proposedLocation(path, e, assessment{}, false)
-	var followup string
-	if !choice.Clear && opts.Evidence.DeepenOn == "sparse_or_ambiguous" && !pre.Deepened &&
-		strings.EqualFold(extension(path), ".pdf") && opts.Evidence.ExtraPDFPages > 0 && ctx.Err() == nil {
-		started := time.Now()
-		pre.Evidence = e
-		added := addPDFEvidence(ctx, path, opts, &pre)
-		pre.ReadMS += elapsedMS(started)
-		if added {
-			e = pre.Evidence
-			choice = s.sortIndex.proposedLocation(path, e, assessment{}, false)
-			followup = "Read later PDF pages"
-			if choice.Clear {
-				followup += " and resolved the folder decision"
-			}
-		} else {
-			followup = "Later PDF pages supplied no readable text"
-		}
-		// The earlier cached assessment was based on different input.
-		pre.Reused = false
-	} else if e.FollowupText != "" {
+	followup := pre.LocationFollowup
+	if followup == "" && e.FollowupText != "" {
 		followup = "Used later PDF pages"
 	}
 	check := inspection{Text: strings.TrimSpace(e.Text) != "", Metadata: e.Title != "" || e.Author != "" || e.Summary != "",
