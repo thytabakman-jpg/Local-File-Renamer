@@ -240,9 +240,13 @@ func Test36ApplyAllAcrossReviewPagesAndRejectStaleCount(t *testing.T) {
 	if err := a.applyAllReviewed(id, rev, "all", "", 106); err != nil {
 		t.Fatal(err)
 	}
-	waitForPhase(t, a, "complete")
-	if _, err := os.Stat(filepath.Join(root, "EXAMPLE FILE 105.txt")); err != nil {
-		t.Fatal("the file beyond the first review page was not renamed", err)
+	// 106 durable filesystem and journal operations can exceed five seconds on Windows.
+	waitForPhaseWithin(t, a, "complete", 20*time.Second)
+	for i := 0; i < 106; i++ {
+		renamed := filepath.Join(root, fmt.Sprintf("EXAMPLE FILE %03d.txt", i))
+		if data, err := os.ReadFile(renamed); err != nil || string(data) != "Original bytes for the rename" {
+			t.Fatalf("file %d was not renamed with its contents preserved: %v", i, err)
+		}
 	}
 }
 

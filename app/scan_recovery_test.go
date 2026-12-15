@@ -14,7 +14,12 @@ import (
 
 func waitForPhase(t *testing.T, a *application, phase string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	waitForPhaseWithin(t, a, phase, 5*time.Second)
+}
+
+func waitForPhaseWithin(t *testing.T, a *application, phase string, timeout time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
 		if a.snapshot().Phase == phase {
 			return
