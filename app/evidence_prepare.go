@@ -9,15 +9,16 @@ import (
 )
 
 type preparedEvidence struct {
-	Evidence evidence
-	Stamp    stamp
-	Cached   assessmentCache
-	Reused   bool
-	Deepened bool
-	ReadMS   int64
+	Evidence         evidence
+	Stamp            stamp
+	Cached           assessmentCache
+	Reused           bool
+	Deepened         bool
+	ReadMS           int64
+	LocationFollowup string
 }
 
-func prepareEvidence(ctx context.Context, path, name, cacheName string, st stamp, vision bool, opts scanSettings) preparedEvidence {
+func prepareEvidence(ctx context.Context, path, name, cacheName string, st stamp, vision bool, opts scanSettings, operation scanOperation) preparedEvidence {
 	if opts.Cache.ReuseEvidence && cacheName != "" {
 		legacy := cachePath(filepath.Dir(cacheName), path, vision)
 		for _, candidate := range []string{cacheName, legacy} {
@@ -41,7 +42,8 @@ func prepareEvidence(ctx context.Context, path, name, cacheName string, st stamp
 	e := readEvidenceWith(path, vision, opts)
 	sparse := len(e.Text) < 300
 	deepen := opts.Evidence.DeepenOn == "always" || opts.Evidence.DeepenOn == "sparse" && sparse ||
-		opts.Evidence.DeepenOn == "sparse_or_ambiguous" && (sparse || len(e.Text) < 1600 && publicationKind(".pdf", e, assessment{}) == "" || !meaningful(baseName(name)))
+		opts.Evidence.DeepenOn == "sparse_or_ambiguous" && (sparse || operation != scanMove &&
+			(len(e.Text) < 1600 && publicationKind(".pdf", e, assessment{}) == "" || !meaningful(baseName(name))))
 	pre := preparedEvidence{Evidence: e, Stamp: st}
 	if deepen {
 		addPDFEvidence(ctx, path, opts, &pre)
@@ -125,7 +127,7 @@ func prefetchEvidence(ctx context.Context, s *session, start int, opts scanSetti
 			if err != nil || st.Dir {
 				return
 			}
-			result.data = prepareEvidence(ctx, item.Path, filepath.Base(item.Path), stableCachePath(s.cacheDir, item.Path, vision, st), st, vision, opts)
+			result.data = prepareEvidence(ctx, item.Path, filepath.Base(item.Path), stableCachePath(s.cacheDir, item.Path, vision, st), st, vision, opts, s.manifest.Operation)
 		}(i)
 	}
 	for i := start; i < end; i++ {
