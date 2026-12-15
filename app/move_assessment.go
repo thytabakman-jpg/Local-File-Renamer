@@ -69,6 +69,7 @@ func inspectLocation(ctx context.Context, s *session, assess assessFile, opts sc
 		} else {
 			started := time.Now()
 			topic, modelErr = assess(ctx, name, e)
+			check.LocationModelFailed = modelErr != nil
 			check.ModelMS = elapsedMS(started)
 			fetched = modelErr == nil
 		}

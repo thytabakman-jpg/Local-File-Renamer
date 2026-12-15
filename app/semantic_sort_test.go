@@ -88,7 +88,8 @@ func testSemanticSorterAddsOnlyReviewableMoves(t *testing.T, failed bool) {
 		}
 		check := inspection{LocationConfirmed: outcome == "Location kept", Text: true}
 		if outcome == "Analysis failed" {
-			check.AIContribution = "Analysis failed"
+			check.AIContribution = "Localized failure message"
+			check.LocationModelFailed = true
 		}
 		if err = s.append(record{Type: "plan", Index: i, Path: item.Path, Stamp: st, Decision: outcome, Inspection: check}); err != nil {
 			t.Fatal(err)
@@ -114,7 +115,8 @@ func testSemanticSorterAddsOnlyReviewableMoves(t *testing.T, failed bool) {
 			t.Fatal("failure without readable text admitted")
 		}
 		s.plans[index] = prior
-		s.plans[index].Inspection.AIContribution = ""
+		s.plans[index].Inspection.AIContribution = "Analysis failed"
+		s.plans[index].Inspection.LocationModelFailed = false
 		if semanticSortEligible(s, index) {
 			t.Fatal("untyped source or identity failure admitted")
 		}

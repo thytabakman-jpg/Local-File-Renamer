@@ -23,6 +23,7 @@ type inspection struct {
 	OnlineMS                                   int64                 `json:",omitempty"`
 	Location                                   *locationEvidence     `json:",omitempty"`
 	LocationConfirmed                          bool                  `json:",omitempty"`
+	LocationModelFailed                        bool                  `json:",omitempty"`
 	PromptMS                                   int64                 `json:",omitempty"`
 	GenerationMS                               int64                 `json:",omitempty"`
 	ModelTrace                                 bool                  `json:",omitempty"`
