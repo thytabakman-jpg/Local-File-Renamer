@@ -14,6 +14,7 @@ Local File Renamer for Windows x64 proposes filename changes and file moves, and
 
 - [GitHub migration](#github-migration)
 - [Scan and review](#scan-and-review)
+- [ChatGPT Library Duplicate Review](Documentation/Library%20Duplicate%20Review%20v1.md)
 - [Review a scan](#review-a-scan)
 - [ChatGPT Work connection](#chatgpt-work-connection)
 - [Local chat](#local-chat)
@@ -45,6 +46,10 @@ A run can be paused, resumed, or opened from **Run history**. **Close app** save
 In **Exact duplicates**, the app proposes a keeper per group, preferring filenames without a copy suffix and breaking ties by alphabetical path. You can change the keeper and uncheck extras. **Accept recommendations** reviews the selected groups together and sends approved extras to the Windows Recycle Bin.
 
 **Recommended cleanup** lists copies whose complete contents match apart from a verified difference. It covers Windows line endings in UTF-8 TXT and Markdown files up to 1 MiB and fixed-width creation or modification timestamps in supported PDFs up to 16 MiB. A PDF match requires every other byte to match, including page contents, annotations and attachments. Similar filenames and matching excerpts can contribute to the count of candidates left alone. Each recommendation shows what matched, which file to keep and what to recycle. **Approve** or **Approve all** presents the exact paths before recycling. The app rechecks approved files and shows a receipt. Preview-only scans keep recycling disabled. For scans created before equivalent-duplicate analysis was available, start a new scan. When exact and equivalent copies overlap, clear the exact duplicates first to reveal the remaining cleanup recommendation.
+
+## ChatGPT Library Duplicate Review
+
+For remote ChatGPT Library maintenance, use the [offline Library Duplicate Review workflow](Documentation/Library%20Duplicate%20Review%20v1.md). It groups authorized native Library metadata by exact byte size before transferring candidates, then verifies materialized files using SHA-256 and streaming byte comparison. Budgets keep transfers bounded; only compact counts are printed. The tool is a source-checkout Python companion and is separate from the Windows Duplicate Scanner and its Recycle Bin operations. It does not authenticate to Library, select keepers, or delete records. Verify current identity, project dependencies, recovery and explicit approval using the official Library connector before disposal. Keep all inventory, receipts and staged material outside the public repository.
 
 ## Review a scan
 
