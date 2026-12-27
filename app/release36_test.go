@@ -51,6 +51,38 @@ func Test36MoverUsesLaterEvidenceBeforeModel(t *testing.T) {
 	}
 }
 
+// A clear folder with a generic name is not ambiguous placement. An unresolved
+// move reads native follow-up pages before the optional OCR route is evaluated.
+func TestMovePreparationUsesLocationBeforeOCR(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"Inbox", "Clinical Intake", "Training Review"} {
+		if err := os.Mkdir(filepath.Join(root, dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(root, "Inbox", "Read This.pdf")
+	writeTestPDFContent(t, path, "BT /F1 12 Tf 72 700 Td (Clinical Intake Client Documentation) Tj ET\n", "<< >>")
+	opts := defaultSettings()
+	opts.Evidence.PDFPages = 0
+	opts.Evidence.ExtraPDFPages = 1
+	opts.Evidence.OCRUnresolved = true
+	s, err := createSession(context.Background(), t.TempDir(), root, manifest{Operation: scanMove, SortFolders: true, Settings: &opts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	clear := preparedEvidence{Evidence: evidence{Text: strings.Repeat("Clinical Intake Client Documentation ", 12)}}
+	prepareLocationEvidence(context.Background(), s, opts, path, &clear)
+	if clear.Deepened {
+		t.Fatal("unnecessary additional pages for clear placement")
+	}
+	pre := preparedEvidence{Evidence: evidence{Text: "General document without a specific folder"}}
+	prepareLocationEvidence(context.Background(), s, opts, path, &pre)
+	if !pre.Deepened || unresolvedPDF(s, opts, path, filepath.Base(path), "", pre.Evidence) || !strings.Contains(pre.LocationFollowup, "resolved") {
+		t.Fatalf("native follow-up did not resolve before OCR: %+v", pre)
+	}
+}
+
 func Test36TestPlanThroughMCPAndReportHistory(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "Private Test Input")
@@ -208,9 +240,13 @@ func Test36ApplyAllAcrossReviewPagesAndRejectStaleCount(t *testing.T) {
 	if err := a.applyAllReviewed(id, rev, "all", "", 106); err != nil {
 		t.Fatal(err)
 	}
-	waitForPhase(t, a, "complete")
-	if _, err := os.Stat(filepath.Join(root, "EXAMPLE FILE 105.txt")); err != nil {
-		t.Fatal("the file beyond the first review page was not renamed", err)
+	// 106 durable filesystem and journal operations can exceed five seconds on Windows.
+	waitForPhaseWithin(t, a, "complete", 20*time.Second)
+	for i := 0; i < 106; i++ {
+		renamed := filepath.Join(root, fmt.Sprintf("EXAMPLE FILE %03d.txt", i))
+		if data, err := os.ReadFile(renamed); err != nil || string(data) != "Original bytes for the rename" {
+			t.Fatalf("file %d was not renamed with its contents preserved: %v", i, err)
+		}
 	}
 }
 

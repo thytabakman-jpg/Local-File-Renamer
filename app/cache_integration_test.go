@@ -43,7 +43,7 @@ func TestLegacyCacheMigratesAndSurvivesMove(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := stableCachePath(cache, first, false, st)
-	pre := prepareEvidence(context.Background(), first, filepath.Base(first), key, st, false, opts)
+	pre := prepareEvidence(context.Background(), first, filepath.Base(first), key, st, false, opts, scanRename)
 	if !pre.Reused || pre.Evidence.Text != "cached proof" {
 		t.Fatalf("legacy cache not reused: %+v", pre)
 	}
@@ -68,7 +68,7 @@ func TestLegacyCacheMigratesAndSurvivesMove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pre = prepareEvidence(context.Background(), second, filepath.Base(second), stableCachePath(cache, second, false, moved), moved, false, opts)
+	pre = prepareEvidence(context.Background(), second, filepath.Base(second), stableCachePath(cache, second, false, moved), moved, false, opts, scanRename)
 	if !pre.Reused || pre.Evidence.Text != "cached proof" {
 		t.Fatalf("moved cache not reused: %+v", pre)
 	}
@@ -79,7 +79,7 @@ func TestLegacyCacheMigratesAndSurvivesMove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pre = prepareEvidence(context.Background(), second, filepath.Base(second), stableCachePath(cache, second, false, changed), changed, false, opts)
+	pre = prepareEvidence(context.Background(), second, filepath.Base(second), stableCachePath(cache, second, false, changed), changed, false, opts, scanRename)
 	if pre.Reused || !strings.Contains(pre.Evidence.Text, "Changed file") {
 		t.Fatalf("stale evidence reused: %+v", pre)
 	}
@@ -236,7 +236,7 @@ func TestSampledEvidenceCacheIsolationAndReuse(t *testing.T) {
 	if err := atomicJSON(key, cached); err != nil {
 		t.Fatal(err)
 	}
-	pre := prepareEvidence(ctx, path, filepath.Base(path), key, st, true, opts)
+	pre := prepareEvidence(ctx, path, filepath.Base(path), key, st, true, opts, scanRename)
 	if pre.Reused || strings.Contains(pre.Evidence.Text, "sampled speech") {
 		t.Fatal("sampled evidence leaked into ordinary extraction")
 	}

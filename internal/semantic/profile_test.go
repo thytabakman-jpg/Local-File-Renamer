@@ -40,3 +40,22 @@ func TestRankFoldersRejectsMalformedVectors(t *testing.T) {
 		}
 	}
 }
+
+func TestRankFoldersRejectsNonUnitVectors(t *testing.T) {
+	q := Member{FileID: "q", Vectors: []Vector{{1, 0}}}
+	for _, v := range []Vector{{2, 0}, {.5, 0}, {1, 1}, {math.MaxFloat32, 0}} {
+		m := Member{FileID: "m", Folder: "A", Vectors: []Vector{v}}
+		if got := RankFolders(q, []Member{m}); len(got) != 0 {
+			t.Fatalf("accepted nonunit member: %+v", got)
+		}
+		if got := RankFolders(m, []Member{q}); len(got) != 0 {
+			t.Fatalf("accepted nonunit query: %+v", got)
+		}
+	}
+	m := Member{FileID: "m", Folder: "A", Vectors: []Vector{{.70710677, .70710677}}}
+	q.Vectors = m.Vectors
+	got := RankFolders(q, []Member{m})
+	if len(got) != 1 || got[0].Score > 1 || got[0].Score < .99999 {
+		t.Fatalf("rejected valid rounded unit vector: %+v", got)
+	}
+}
