@@ -23,6 +23,7 @@ type inspection struct {
 	OnlineMS                                   int64                 `json:",omitempty"`
 	Location                                   *locationEvidence     `json:",omitempty"`
 	LocationConfirmed                          bool                  `json:",omitempty"`
+	LocationModelFailed                        bool                  `json:",omitempty"`
 	PromptMS                                   int64                 `json:",omitempty"`
 	GenerationMS                               int64                 `json:",omitempty"`
 	ModelTrace                                 bool                  `json:",omitempty"`
@@ -161,8 +162,11 @@ func inspectPrepared(ctx context.Context, s *session, assess assessFile, transcr
 	vision := assess != nil
 	cacheName := stableCachePath(s.cacheDir, item.Path, vision, st)
 	if pre == nil || pre.Stamp != st {
-		p := prepareEvidence(ctx, item.Path, name, cacheName, st, vision, opts)
+		p := prepareEvidence(ctx, item.Path, name, cacheName, st, vision, opts, s.manifest.Operation)
 		pre = &p
+	}
+	if s.manifest.Operation == scanMove {
+		prepareLocationEvidence(ctx, s, opts, item.Path, pre)
 	}
 	cached, reused, e, readMS := pre.Cached, pre.Reused, pre.Evidence, pre.ReadMS
 	e, ocrStatus, ocrMS, ocrErr := supplementPDFEvidence(ctx, s, opts, item, name, override, e, reused, cached.OCR, transcribe)

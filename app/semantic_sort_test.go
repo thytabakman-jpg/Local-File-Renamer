@@ -30,6 +30,14 @@ func TestSemanticSortWinnerRequiresSupportAndMargin(t *testing.T) {
 }
 
 func TestSemanticSorterAddsOnlyReviewableMoves(t *testing.T) {
+	for _, failed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("priorModelFailed=%v", failed), func(t *testing.T) {
+			testSemanticSorterAddsOnlyReviewableMoves(t, failed)
+		})
+	}
+}
+
+func testSemanticSorterAddsOnlyReviewableMoves(t *testing.T, failed bool) {
 	root, home := t.TempDir(), t.TempDir()
 	for _, folder := range []string{"Inbox", "Alpha", "Beta"} {
 		if err := os.Mkdir(filepath.Join(root, folder), 0700); err != nil {
@@ -71,11 +79,19 @@ func TestSemanticSorterAddsOnlyReviewableMoves(t *testing.T) {
 		if samePath(item.Path, query) {
 			index = i
 			outcome = "Needs review"
+			if failed {
+				outcome = "Analysis failed"
+			}
 		}
 		if err = s.saveRunEvidence(i, st, evidence{Text: string(body)}, decision{Name: filepath.Base(item.Path), Outcome: outcome}); err != nil {
 			t.Fatal(err)
 		}
-		if err = s.append(record{Type: "plan", Index: i, Path: item.Path, Stamp: st, Decision: outcome, Inspection: inspection{LocationConfirmed: outcome == "Location kept"}}); err != nil {
+		check := inspection{LocationConfirmed: outcome == "Location kept", Text: true}
+		if outcome == "Analysis failed" {
+			check.AIContribution = "Localized failure message"
+			check.LocationModelFailed = true
+		}
+		if err = s.append(record{Type: "plan", Index: i, Path: item.Path, Stamp: st, Decision: outcome, Inspection: check}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -91,6 +107,23 @@ func TestSemanticSorterAddsOnlyReviewableMoves(t *testing.T) {
 			}
 		}
 		return vectors, 0, len(vectors), nil
+	}
+	if failed {
+		prior := s.plans[index]
+		s.plans[index].Inspection.Text = false
+		if semanticSortEligible(s, index) {
+			t.Fatal("failure without readable text admitted")
+		}
+		s.plans[index] = prior
+		s.plans[index].Inspection.AIContribution = "Analysis failed"
+		s.plans[index].Inspection.LocationModelFailed = false
+		if semanticSortEligible(s, index) {
+			t.Fatal("untyped source or identity failure admitted")
+		}
+		s.plans[index] = prior
+		if semanticAnchorEligible(s, index) {
+			t.Fatal("failed assessment admitted as positive anchor")
+		}
 	}
 	p, n, err := semanticSortCandidates(context.Background(), s, embed)
 	if err != nil || n != 1 || len(p) != 1 || p[0].query.index != index || !samePath(p[0].target.Folder, filepath.Join(root, "Alpha")) {

@@ -555,3 +555,128 @@ input[type="checkbox"] { accent-color:#a45224; }
 .test-plan-editor textarea { display: block; width: 100%; min-height: 12rem; font-family: ui-monospace, monospace; }
 #test-run-list article { padding-block: .75rem; }
 #test-run-list article + article { border-top: 1px solid var(--line, #637083); }
+
+
+/* GitHub migration page: match the structured History and Settings layouts. */
+#gm-view { width:100%; max-width:1060px; margin:0 auto; }
+#gm-view .gm-page-header { align-items:flex-start; gap:18px; margin-bottom:12px; }
+#gm-view .gm-page-header > div { min-width:0; }
+#gm-view .gm-page-header p { max-width:66ch; }
+#gm-view .gm-header-note {
+  flex:none; margin-top:5px; padding:6px 9px; border:1px solid #c6d4e1;
+  border-radius:999px; background:#eaf0f6; color:#3d5870; font-size:10px;
+  font-weight:750; letter-spacing:.045em; text-align:center;
+}
+#gm-view .gm-page-grid {
+  display:grid; grid-template-columns:minmax(0,1.65fr) minmax(270px,.9fr);
+  align-items:start; gap:10px; min-width:0;
+}
+#gm-view .gm-main-column, #gm-view .gm-sidebar { display:grid; gap:10px; min-width:0; }
+#gm-view .gm-card { min-width:0; margin:0; padding:16px; background:var(--lilac,#f1eaf0); }
+#gm-view .gm-card-heading {
+  display:flex; align-items:flex-start; justify-content:space-between; gap:12px;
+  margin-bottom:13px; padding-bottom:11px; border-bottom:1px solid var(--line);
+}
+#gm-view .gm-card-heading > div { min-width:0; }
+#gm-view .gm-card-heading h3 { margin:2px 0 3px; color:var(--accent); font-size:18px; }
+#gm-view .gm-card-heading p { color:var(--muted); font-size:12px; line-height:1.4; }
+#gm-view .gm-eyebrow {
+  display:block; color:var(--muted); font-size:10px; font-weight:750;
+  letter-spacing:.09em; text-transform:uppercase;
+}
+#gm-view .gm-readonly-note {
+  flex:none; align-self:center; max-width:155px; padding:6px 8px; border-radius:7px;
+  background:#e4edf4; color:#36536a; font-size:10px; font-weight:700; text-align:center;
+}
+#gm-view .gm-repository-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+#gm-view .gm-repository-panel {
+  min-width:0; margin:0; padding:11px; border:1px solid var(--line);
+  border-radius:9px; background:var(--surface);
+}
+#gm-view .gm-repository-panel legend { padding:0 5px; color:var(--accent); font-size:12px; font-weight:750; }
+#gm-view label { display:block; min-width:0; margin:0 0 5px; color:var(--accent); font-size:11px; font-weight:700; }
+#gm-view input:not([type="checkbox"]):not([type="file"]),
+#gm-view select, #gm-view textarea {
+  display:block; width:100%; max-width:100%; min-width:0; margin:0 0 9px;
+  padding:8px 9px; border:1px solid #c8d2de; border-radius:7px;
+  background:#fff; color:var(--ink); font:inherit; font-size:13px;
+}
+#gm-view input[type="file"] { display:block; width:100%; max-width:100%; margin:6px 0 9px; font-size:12px; }
+#gm-view input:focus-visible, #gm-view select:focus-visible, #gm-view textarea:focus-visible { outline:2px solid #6387a6; outline-offset:2px; }
+#gm-view .gm-field-grid { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); gap:8px; }
+#gm-view .gm-field-grid label { min-width:0; }
+#gm-view .gm-selection-block { margin-top:14px; }
+#gm-view .gm-subheading { margin-bottom:8px; }
+#gm-view .gm-subheading h4, #gm-view .gm-result-group h4 { margin:0 0 3px; color:var(--accent); font-size:13px; }
+#gm-view .gm-subheading p { color:var(--muted); font-size:11px; }
+#gm-view #gm-selection { min-height:88px; resize:vertical; }
+#gm-view .gm-browse-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:7px 12px; margin:4px 0 10px; }
+#gm-view .gm-browse-row .actions, #gm-view .gm-inline-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0; }
+#gm-view .gm-browse-row > span { color:var(--muted); font-size:11px; }
+#gm-view #gm-browse-paths { min-height:132px; margin-bottom:0; }
+#gm-view button { max-width:100%; white-space:normal; }
+#gm-view .gm-advanced {
+  margin-top:13px; padding:10px 11px; border:1px solid var(--line);
+  border-radius:9px; background:var(--surface);
+}
+#gm-view .gm-advanced > summary, #gm-view .gm-help > summary {
+  cursor:pointer; color:var(--accent); font-size:12px; font-weight:750;
+}
+#gm-view .gm-advanced > summary { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#gm-view .gm-advanced > summary small { color:var(--muted); font-size:10px; font-weight:600; }
+#gm-view .gm-advanced-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 10px; margin-top:12px; }
+#gm-view .gm-advanced-grid label { min-width:0; }
+#gm-view .gm-checkbox-list { display:grid; gap:7px; margin-top:4px; }
+#gm-view .gm-checkbox-list label { display:flex; align-items:flex-start; gap:7px; color:var(--muted); font-size:11px; font-weight:550; }
+#gm-view .gm-checkbox-list input { flex:none; margin:2px 0 0; }
+#gm-view .gm-submit-row {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  margin-top:14px; padding-top:12px; border-top:1px solid var(--line);
+}
+#gm-view .gm-submit-row p { flex:1 1 230px; color:var(--muted); font-size:11px; }
+#gm-view .gm-submit-row button { flex:none; border-radius:999px; padding:9px 16px; }
+#gm-view #gm-requirements {
+  margin:0 0 10px; padding:10px; border:1px solid #d3dce6; border-radius:8px;
+  background:#eaf0f6; color:#3e5268; font-size:11px; overflow-wrap:anywhere;
+}
+#gm-view .gm-connection-card > button { width:100%; border-radius:999px; }
+#gm-view .gm-help { margin-top:10px; padding-top:9px; border-top:1px solid var(--line); }
+#gm-view .gm-help p { margin:7px 0; color:var(--muted); font-size:11px; }
+#gm-view .gm-help code { display:block; padding:7px; border-radius:6px; background:#eaf0f6; color:#304961; font-size:10px; overflow-wrap:anywhere; }
+#gm-view .gm-job-status { margin:10px 0; padding:9px; border-radius:8px; background:#f7f5f8; }
+#gm-view #gm-progress, #gm-view #gm-error { font-size:11px; overflow-wrap:anywhere; }
+#gm-view #gm-error { color:#9b3838; }
+#gm-view #gm-progress:empty, #gm-view #gm-error:empty { display:none; }
+#gm-view .gm-ambiguity { margin-top:11px; padding-top:10px; border-top:1px solid var(--line); }
+#gm-view .gm-ambiguity p { margin-bottom:8px; color:var(--muted); font-size:11px; }
+#gm-view .gm-ambiguity button { width:100%; }
+#gm-view #gm-receipt, #gm-view #gm-detail-rows {
+  max-height:230px; overflow:auto; margin:0 0 11px; padding:10px;
+  border:1px solid var(--line); border-radius:8px; background:#f8f8f7;
+  color:#263442; font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;
+  white-space:pre-wrap; overflow-wrap:anywhere;
+}
+#gm-view .gm-results-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+#gm-view .gm-result-group { min-width:0; padding:11px; border:1px solid var(--line); border-radius:9px; background:var(--surface); }
+#gm-view .gm-result-group .gm-inline-actions { margin:7px 0; }
+#gm-view .gm-result-group > button { width:100%; }
+#gm-view .gm-approval-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:7px; margin-top:12px; padding-top:11px; border-top:1px solid var(--line); }
+#gm-view .gm-approval-actions button { border-radius:999px; }
+@media(max-width:900px) {
+  #gm-view .gm-page-grid { grid-template-columns:minmax(0,1fr); }
+  #gm-view .gm-sidebar { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+}
+@media(max-width:650px) {
+  #gm-view .gm-page-header { display:block; min-height:0; padding:8px 2px 10px; border-top-width:6px; }
+  #gm-view .gm-header-note { display:inline-block; margin-top:9px; }
+  #gm-view .gm-sidebar, #gm-view .gm-repository-grid, #gm-view .gm-results-grid,
+  #gm-view .gm-advanced-grid { grid-template-columns:minmax(0,1fr); }
+  #gm-view .gm-card { padding:13px; }
+  #gm-view .gm-card-heading { display:block; }
+  #gm-view .gm-readonly-note { display:inline-block; margin-top:8px; max-width:none; }
+  #gm-view .gm-field-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #gm-view .gm-submit-row { align-items:stretch; }
+  #gm-view .gm-submit-row button { width:100%; }
+  #gm-view .gm-approval-actions { display:grid; grid-template-columns:minmax(0,1fr); }
+  #gm-view .gm-approval-actions button { width:100%; }
+}
