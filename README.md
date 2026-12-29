@@ -273,6 +273,10 @@ The MIT-licensed source includes `build-windows.sh`. It requires Go 1.27.4, Pyth
 The application source and embedded browser interface are in `app/`. The Windows setup program is in `installer/`, and third-party licence terms and component acknowledgements are in [licenses/README.md](licenses/README.md). Run `go test ./...` for the Linux tests or `go run ./app` to start the app on a supported platform. Run `./build-windows.sh` to create `build/LocalFileRenamer-Installer-<version>.zip`. The ZIP contains a single Setup executable. To try real inference, set `LOCAL_RENAMER_ENGINE` to the llama.cpp directory and `LOCAL_RENAMER_MODELS` to the model files directory. Go modules, the engine archive, and GGUF weights are obtained separately from their pinned sources.
 
 
+## ChatGPT Desktop adapter
+
+The version-independent local STDIO plugin source and compatibility instructions are in [plugins/local-file-renamer/](plugins/local-file-renamer/). The existing Windows application and stable MCP launcher retain filesystem authority. Application upgrades do not require replacing a compatible plugin package; reconnect to refresh live tool schemas when needed. Ordinary ChatGPT Desktop local execution remains an explicit account/host qualification gate, not a verified deployment claim.
+
 ## ChatGPT Library Duplicate Review
 
 For remote ChatGPT Library maintenance, use the [offline Library Duplicate Review workflow](Documentation/Library%20Duplicate%20Review%20v1.md). It groups authorized native Library metadata by exact byte size before transferring candidates, then verifies materialized files using SHA-256 and streaming byte comparison. Budgets keep transfers bounded; only compact counts are printed. The tool is a source-checkout Python companion and is separate from the Windows Duplicate Scanner and its Recycle Bin operations. It does not authenticate to Library, select keepers, or delete records. Verify current identity, project dependencies, recovery and explicit approval using the official Library connector before disposal. Keep all inventory, receipts and staged material outside the public repository.
