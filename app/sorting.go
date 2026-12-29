@@ -26,6 +26,7 @@ type folderIndex struct {
 	children     map[string][]string
 	nearby       map[string][]string
 	allPaths     []string
+	lexicalPostings map[string][]string
 	topics       map[string]int
 	topicLabels  map[string]string
 	topicAliases map[string]map[string]int
@@ -147,6 +148,18 @@ func topicFromEvidence(e evidence, a assessment, usedAI bool) []string {
 	return words
 }
 
+// ownSampleWords excludes only the query's contributions to the bounded folder sample.
+func (p *folderProfile) ownSampleWords(path string) map[string]bool {
+	if p == nil || !p.sampledPaths[path] {
+		return nil
+	}
+	own := make(map[string]bool)
+	for _, word := range topicWords(baseName(filepath.Base(path))) {
+		own[word] = true
+	}
+	return own
+}
+
 func (p *folderProfile) score(words map[string]bool, excluded map[string]bool) int {
 	if p == nil {
 		return 0
@@ -232,20 +245,14 @@ func (f *folderIndex) location(path string, e evidence, a assessment, usedAI boo
 		return choice
 	}
 	current := f.folders[dir]
-	own := make(map[string]bool)
-	// Subtract the query only if its filename actually contributed to the profile.
-	if current != nil && current.sampledPaths[path] {
-		for _, word := range topicWords(filename) {
-			own[word] = true
-		}
-	}
+	own := current.ownSampleWords(path)
 	shared := make(map[string]bool, len(words))
 	for _, word := range words {
 		shared[word] = true
 	}
 	keep := current.score(shared, own)
 	var best, second folderMatch
-	for _, candidate := range f.candidates(dir) {
+	for _, candidate := range f.lexicalCandidates(dir, shared) {
 		if samePath(candidate, dir) {
 			continue
 		}
@@ -315,6 +322,7 @@ func (f *folderIndex) enableMoveScan(items []entry) {
 		f.allPaths = append(f.allPaths, path)
 	}
 	sort.Strings(f.allPaths)
+	f.buildLexicalPostings()
 	f.topics = make(map[string]int)
 	f.topicLabels = make(map[string]string)
 	f.topicAliases = make(map[string]map[string]int)
