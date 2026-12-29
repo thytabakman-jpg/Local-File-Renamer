@@ -14,7 +14,7 @@ func baselineRankFolders(query Member, members []Member) []FolderScore {
 	groups := map[string][]hit{}
 	seen := map[string]bool{}
 	for _, member := range members {
-		if member.FileID == "" || member.FileID == query.FileID || !validVectors(member.Vectors, dimension) {
+		if member.Folder == "" || member.FileID == "" || member.FileID == query.FileID || !validVectors(member.Vectors, dimension) {
 			continue
 		}
 		key := member.Folder + "\x00" + member.FileID
