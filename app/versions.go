@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -36,16 +35,28 @@ func groupVersionCopies(items []entry) map[string][]int {
 
 func compareVersionNumbers(a, b string) int {
 	left, right := strings.Split(a, "."), strings.Split(b, ".")
+	component := func(parts []string, i int) string {
+		if i >= len(parts) {
+			return ""
+		}
+		v := parts[i]
+		for _, c := range v {
+			if c < '0' || c > '9' {
+				return "" // Preserve the unknown-version fallback.
+			}
+		}
+		return strings.TrimLeft(v, "0")
+	}
 	for i := 0; i < max(len(left), len(right)); i++ {
-		var x, y int
-		if i < len(left) {
-			x, _ = strconv.Atoi(left[i])
+		x, y := component(left, i), component(right, i)
+		if len(x) < len(y) {
+			return -1
 		}
-		if i < len(right) {
-			y, _ = strconv.Atoi(right[i])
+		if len(x) > len(y) {
+			return 1
 		}
-		if x != y {
-			return x - y
+		if cmp := strings.Compare(x, y); cmp != 0 {
+			return cmp
 		}
 	}
 	return 0
