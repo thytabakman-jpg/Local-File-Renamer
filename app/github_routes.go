@@ -8,40 +8,71 @@ import (
 )
 
 // Both the browser and authenticated existing STDIO bridge use one dispatcher.
-func (a *application) githubAction(c githubCommand) (any,error) {
-	return a.github.action(a.home,c)
+func (a *application) githubAction(c githubCommand) (any, error) {
+	return a.github.action(a.home, c)
 }
-func (a *application) registerGitHubRoutes(mux *http.ServeMux,auth func(http.ResponseWriter,*http.Request)bool) {
-	mux.HandleFunc("POST /api/github-migration",func(w http.ResponseWriter,r *http.Request){
-		if !auth(w,r) { return }
+func (a *application) registerGitHubRoutes(mux *http.ServeMux, auth func(http.ResponseWriter, *http.Request) bool) {
+	mux.HandleFunc("POST /api/github-migration", func(w http.ResponseWriter, r *http.Request) {
+		if !auth(w, r) {
+			return
+		}
 		var c githubCommand
 		d:=json.NewDecoder(http.MaxBytesReader(w,r.Body,256<<10)); d.DisallowUnknownFields()
-		if d.Decode(&c)!=nil { http.Error(w,"Invalid GitHub migration command",400); return }
-		var extra any; if d.Decode(&extra)!=io.EOF { http.Error(w,"Invalid extra JSON",400); return }
-		v,e:=a.githubAction(c); if e!=nil { http.Error(w,e.Error(),409); return }; reply(w,v)
+		if d.Decode(&c) != nil {
+			http.Error(w, "Invalid GitHub migration command", http.StatusBadRequest)
+			return
+		}
+		var extra any
+		if d.Decode(&extra) != io.EOF {
+			http.Error(w, "Invalid extra JSON", http.StatusBadRequest)
+			return
+		}
+		v, err := a.githubAction(c)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		reply(w, v)
 	})
-	mux.HandleFunc("POST /api/github-receipt",func(w http.ResponseWriter,r *http.Request){
-		if !auth(w,r) { return }
+	mux.HandleFunc("POST /api/github-receipt", func(w http.ResponseWriter, r *http.Request) {
+		if !auth(w, r) {
+			return
+		}
 		var c struct { Run string `json:"run"` }
 		d := json.NewDecoder(http.MaxBytesReader(w,r.Body,4096)); d.DisallowUnknownFields()
 		var extra any
-		if d.Decode(&c)!=nil || d.Decode(&extra)!=io.EOF { http.Error(w,"Invalid receipt request",400); return }
-		record,e:=githubLoadReceipt(githubHome(a.home),c.Run)
-		if e!=nil { http.Error(w,e.Error(),404); return }
+		if d.Decode(&c) != nil || d.Decode(&extra) != io.EOF {
+			http.Error(w, "Invalid receipt request", http.StatusBadRequest)
+			return
+		}
+		record, err := githubLoadReceipt(githubHome(a.home), c.Run)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
 		w.Header().Set("Content-Type","application/json")
 		w.Header().Set("Content-Disposition","attachment; filename=\"Migration Receipt "+c.Run+".json\"")
 		w.Header().Set("Cache-Control","no-store")
 		_ = json.NewEncoder(w).Encode(record)
 	})
-	mux.HandleFunc("POST /api/github-engine",func(w http.ResponseWriter,r *http.Request){
-		if !auth(w,r) { return }
+	mux.HandleFunc("POST /api/github-engine", func(w http.ResponseWriter, r *http.Request) {
+		if !auth(w, r) {
+			return
+		}
 		data,e:=io.ReadAll(http.MaxBytesReader(w,r.Body,githubEngineSize+1))
-		if e==nil {
+		if e == nil {
 			a.github.mu.Lock()
-			if a.github.closing || a.github.done!=nil { e=errors.New("Wait for the migration worker to finish before importing its engine") } else { e=githubInstallArchive(a.home,data) }
+			if a.github.closing || a.github.done != nil {
+				e = errors.New("Wait for the migration worker to finish before importing its engine")
+			} else {
+				e = githubInstallArchive(a.home, data)
+			}
 			a.github.mu.Unlock()
 		}
-		if e!=nil { http.Error(w,e.Error(),409); return }
+		if e != nil {
+			http.Error(w, e.Error(), http.StatusConflict)
+			return
+		}
 		reply(w,map[string]bool{"ok":true})
 	})
 }
