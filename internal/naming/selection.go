@@ -38,12 +38,16 @@ func printableASCII(s string) bool {
 // Unicode, full diagnostic rows, Windows path validation, evidence generation
 // and filesystem mutation are outside this contract. No existing naming path
 // calls the pilot until a separate application integration witness exists.
-func SelectASCIICandidate(cs []SelectionCandidate,p SelectionPolicy)(SelectionResult,error){
-	result:=func(status,reason string,names map[string]bool) SelectionResult{
-		r:=SelectionResult{Status:status,Reason:reason,Alternatives:[]string{}}
-		for n:=range names {r.Alternatives=append(r.Alternatives,n)}
+func SelectASCIICandidate(cs []SelectionCandidate, p SelectionPolicy) (SelectionResult, error) {
+	result := func(status, reason string, names map[string]bool) SelectionResult {
+		r := SelectionResult{Status: status, Reason: reason, Alternatives: []string{}}
+		for name := range names {
+			r.Alternatives = append(r.Alternatives, name)
+		}
 		sort.Strings(r.Alternatives)
-		if status=="SELECTED" {r.Name=&r.Alternatives[0]}
+		if status == "SELECTED" {
+			r.Name = &r.Alternatives[0]
+		}
 		return r
 	}
 	if p.MaxLength<1 || !printableASCII(p.Separator) || !printableASCII(p.Suffix) || !printableASCII(p.Forbidden) {return SelectionResult{},errors.New("invalid or unsupported selection policy")}
@@ -75,14 +79,23 @@ func SelectASCIICandidate(cs []SelectionCandidate,p SelectionPolicy)(SelectionRe
 	for _,r:=range rows {if r.c.SubjectFit==highest {subjects[strings.ToLower(r.c.Subject)]=true;primaryNames[r.name]=true}}
 	if len(subjects)>1 {return result("OPEN","AMBIGUOUS_SUBJECT",primaryNames),nil}
 	names:=map[string]bool{}
-	qf,bestLen:=-1,0
+	bestQualifierFit, bestNameLength := -1, 0
 	for _,r:=range rows {
 		if r.c.SubjectFit!=highest||!r.feasible {continue}
-		q,l:=r.c.QualifierFit,len(r.name)
-		if q>qf||(q==qf&&l<bestLen){qf,bestLen=q,l;names=map[string]bool{}}
-		if q==qf&&l==bestLen {names[r.name]=true}
+		qualifierFit, nameLength := r.c.QualifierFit, len(r.name)
+		if qualifierFit > bestQualifierFit || (qualifierFit == bestQualifierFit && nameLength < bestNameLength) {
+			bestQualifierFit, bestNameLength = qualifierFit, nameLength
+			names = map[string]bool{}
+		}
+		if qualifierFit == bestQualifierFit && nameLength == bestNameLength {
+			names[r.name] = true
+		}
 	}
-	if len(names)==0 {return result("BLOCKED","NO_ADMISSIBLE_PRIMARY_NAME",nil),nil}
-	if len(names)>1 {return result("OPEN","TIED_NAMES",names),nil}
-	return result("SELECTED","BEST_ADMITTED_NAME",names),nil
+	if len(names) == 0 {
+		return result("BLOCKED", "NO_ADMISSIBLE_PRIMARY_NAME", nil), nil
+	}
+	if len(names) > 1 {
+		return result("OPEN", "TIED_NAMES", names), nil
+	}
+	return result("SELECTED", "BEST_ADMITTED_NAME", names), nil
 }
