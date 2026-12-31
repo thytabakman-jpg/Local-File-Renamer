@@ -273,6 +273,10 @@ The MIT-licensed source includes `build-windows.sh`. It requires Go 1.27.4, Pyth
 The application source and embedded browser interface are in `app/`. The Windows setup program is in `installer/`, and third-party licence terms and component acknowledgements are in [licenses/README.md](licenses/README.md). Run `go test ./...` for the Linux tests or `go run ./app` to start the app on a supported platform. Run `./build-windows.sh` to create `build/LocalFileRenamer-Installer-<version>.zip`. The ZIP contains a single Setup executable. To try real inference, set `LOCAL_RENAMER_ENGINE` to the llama.cpp directory and `LOCAL_RENAMER_MODELS` to the model files directory. Go modules, the engine archive, and GGUF weights are obtained separately from their pinned sources.
 
 
+## AI navigation and cross-project ownership
+
+For application code, use this repository's current source and its documented release and regression procedures. The [ChatGPT Desktop adapter](plugins/local-file-renamer/) is a local integration surface, not a second owner of application logic or permission to perform filesystem operations without user authorization. For other projects use the [shared portfolio routing map](https://github.com/thytabakman-jpg/Research-System/blob/main/portfolio-operations/README.md#repository-routing), rather than copying a potentially private account-wide repository inventory into this public README. Confirm the installed release identity separately from the default-branch documentation.
+
 ## ChatGPT Desktop adapter
 
 The version-independent local STDIO plugin source and compatibility instructions are in [plugins/local-file-renamer/](plugins/local-file-renamer/). The existing Windows application and stable MCP launcher retain filesystem authority. Application upgrades do not require replacing a compatible plugin package; reconnect to refresh live tool schemas when needed. Ordinary ChatGPT Desktop local execution remains an explicit account/host qualification gate, not a verified deployment claim.
