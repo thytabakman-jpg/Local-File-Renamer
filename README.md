@@ -280,3 +280,21 @@ The version-independent local STDIO plugin source and compatibility instructions
 ## ChatGPT Library Duplicate Review
 
 For remote ChatGPT Library maintenance, use the [offline Library Duplicate Review workflow](Documentation/Library%20Duplicate%20Review%20v1.md). It groups authorized native Library metadata by exact byte size before transferring candidates, then verifies materialized files using SHA-256 and streaming byte comparison. Budgets keep transfers bounded; only compact counts are printed. The tool is a source-checkout Python companion and is separate from the Windows Duplicate Scanner and its Recycle Bin operations. It does not authenticate to Library, select keepers, or delete records. Verify current identity, project dependencies, recovery and explicit approval using the official Library connector before disposal. Keep all inventory, receipts and staged material outside the public repository.
+
+<!-- REPOSITORY-DIRECTORY:START -->
+## Repository directory
+
+This directory is synchronized from a private registry. Follow each repository's own instructions for authoritative sources and release procedures.
+
+| Repository | Purpose |
+|---|---|
+| [`AI-Conversation-Exporter`](https://github.com/thytabakman-jpg/AI-Conversation-Exporter) | Conversation export utilities |
+| [`Local-File-Renamer`](https://github.com/thytabakman-jpg/Local-File-Renamer) | Local file renaming |
+| [`PaperForge`](https://github.com/thytabakman-jpg/PaperForge) | Document tooling |
+| [`Personal-Tools`](https://github.com/thytabakman-jpg/Personal-Tools) | Drawing Library and personal tools |
+| [`Take-2`](https://github.com/thytabakman-jpg/Take-2) | Earlier Take generation |
+| [`Take-3`](https://github.com/thytabakman-jpg/Take-3) | Earlier Take generation |
+| [`Take-4`](https://github.com/thytabakman-jpg/Take-4) | Earlier Take generation |
+| [`Take-5`](https://github.com/thytabakman-jpg/Take-5) | Working ICC controller |
+
+<!-- REPOSITORY-DIRECTORY:END -->
