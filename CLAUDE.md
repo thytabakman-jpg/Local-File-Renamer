@@ -4,6 +4,10 @@
 
 Start at [README.md](README.md) and [Knowledge Web.md](Knowledge%20Web.md). Follow the linked governing documents, read only relevant source, and preserve the existing owners rather than creating duplicate instructions.
 
+## Contextual navigation rule
+
+Link each actionable reference to an existing source file, procedure, test, owner, or evidence register directly where it appears. Prefer the exact canonical file or section anchor, even if a link repeats. Keep governing rules in their existing owner files rather than copying them here. Verify local links and preserve repository-specific authority, privacy, and execution restrictions.
+
 ## Task entry
 - [GitHub Migration Integration v1.md](GitHub%20Migration%20Integration%20v1.md): GitHub migration integration.
 - [go.mod](go.mod): Go dependencies.
