@@ -11,18 +11,57 @@ permissions:
   contents: read
 
 jobs:
+  classify:
+    name: Classify release impact
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Identify documentation-only changes
+        id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then exit 0; fi
+          git cat-file -e "$BASE_SHA^{commit}" && git cat-file -e "$HEAD_SHA^{commit}" || exit 0
+          mapfile -d '' changed < <(git diff --name-only -z "$BASE_SHA" "$HEAD_SHA")
+          [ "${#changed[@]}" -gt 0 ] || exit 0
+          for file in "${changed[@]}"; do
+            case "$file" in
+              README.md|CLAUDE.md|AGENTS.md|"Knowledge Web.md"|"GitHub Migration Integration v1.md"|Documentation/*.md|docs/*.md) ;;
+              *) echo "Full qualification: $file"; exit 0 ;;
+            esac
+          done
+          echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          printf 'Documentation-only change set: %s\\n' "${changed[*]}"
+
   build:
+    needs: classify
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
       version: ${{ steps.package.outputs.version }}
     steps:
+      - name: Documentation-only fast path
+        if: needs.classify.outputs.docs_only == 'true'
+        run: echo 'Documentation-only change; full application qualification not required.'
       - uses: actions/checkout@v4
+        if: needs.classify.outputs.docs_only != 'true'
       - name: Archive exact tracked source for qualification review
+        if: needs.classify.outputs.docs_only != 'true'
         shell: bash
         run: |
           git archive --format=zip --output="$RUNNER_TEMP/renamer-source.zip" "$GITHUB_SHA"
       - name: Upload exact source archive
+        if: needs.classify.outputs.docs_only != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: LocalFileRenamer-source-${{ github.sha }}
@@ -30,10 +69,12 @@ jobs:
           if-no-files-found: error
           retention-days: 2
       - uses: actions/setup-go@v5
+        if: needs.classify.outputs.docs_only != 'true'
         with:
           go-version-file: go.mod
           cache: true
       - name: Verify exact bundled migration engine
+        if: needs.classify.outputs.docs_only != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -42,12 +83,14 @@ jobs:
           cd "$RUNNER_TEMP/migrator-tests/GitHub Migrator"
           python3 -m unittest discover -s tests
       - name: Verify source
+        if: needs.classify.outputs.docs_only != 'true'
         run: |
           go version
           go vet ./...
           go test -count=1 ./...
           go test -race -count=1 ./app
       - name: Build and verify Windows distribution
+        if: needs.classify.outputs.docs_only != 'true'
         id: package
         shell: bash
         run: |
@@ -59,6 +102,7 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > SOURCE-COMMIT.txt
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Upload candidate, checksums and source identity
+        if: needs.classify.outputs.docs_only != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: LocalFileRenamer-${{ steps.package.outputs.version }}-windows-candidate-${{ github.sha }}
@@ -70,22 +114,30 @@ jobs:
           retention-days: 14
 
   native-windows:
+    needs: classify
     name: Native Windows regression and startup
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
+      - name: Documentation-only fast path
+        if: needs.classify.outputs.docs_only == 'true'
+        run: echo 'Documentation-only change; full application qualification not required.'
       - uses: actions/checkout@v4
+        if: needs.classify.outputs.docs_only != 'true'
       - uses: actions/setup-go@v5
+        if: needs.classify.outputs.docs_only != 'true'
         with:
           go-version-file: go.mod
           cache: true
       - name: Run native application and launcher regression tests
+        if: needs.classify.outputs.docs_only != 'true'
         shell: pwsh
         run: |
           go version
           go test -count=1 ./app ./internal/... ./launcher
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and start the Windows application
+        if: needs.classify.outputs.docs_only != 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -113,22 +165,29 @@ jobs:
 
   packaged-windows:
     name: Verify exact Setup, running app, MCP and real embeddings
-    needs: [build, native-windows]
+    needs: [classify, build, native-windows]
     runs-on: windows-latest
     timeout-minutes: 30
     env:
       RELEASE_VERSION: ${{ needs.build.outputs.version }}
     steps:
+      - name: Documentation-only fast path
+        if: needs.classify.outputs.docs_only == 'true'
+        run: echo 'Documentation-only change; full application qualification not required.'
       - uses: actions/checkout@v4
+        if: needs.classify.outputs.docs_only != 'true'
       - uses: actions/setup-go@v5
+        if: needs.classify.outputs.docs_only != 'true'
         with:
           go-version-file: go.mod
           cache: true
       - uses: actions/download-artifact@v4
+        if: needs.classify.outputs.docs_only != 'true'
         with:
           name: LocalFileRenamer-${{ needs.build.outputs.version }}-windows-candidate-${{ github.sha }}
           path: candidate
       - name: Verify candidate identity and install on Windows
+        if: needs.classify.outputs.docs_only != 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -193,6 +252,7 @@ jobs:
           }
           "RENAMER_TEST_PACKAGED_ENGINE=$(Join-Path (Split-Path $exe) 'engine')" >> $env:GITHUB_ENV
       - name: Run pinned real embedding inference against installed engine
+        if: needs.classify.outputs.docs_only != 'true'
         shell: pwsh
         run: |
           go test -count=1 -timeout 6m -run '^TestPackagedRealEmbedding$' -v ./app
@@ -200,26 +260,34 @@ jobs:
 
 
   preservation:
+    needs: classify
     name: Preserve prior tested behaviour and audit consolidation
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Documentation-only fast path
+        if: needs.classify.outputs.docs_only == 'true'
+        run: echo 'Documentation-only change; full application qualification not required.'
       - uses: actions/checkout@v4
+        if: needs.classify.outputs.docs_only != 'true'
         with:
           fetch-depth: 0
       - uses: actions/setup-go@v5
+        if: needs.classify.outputs.docs_only != 'true'
         with:
           go-version-file: go.mod
           cache: true
       - uses: actions/checkout@v4
+        if: needs.classify.outputs.docs_only != 'true'
         with:
           repository: thytabakman-jpg/Take-5
           ref: dfb9a41d3687e10a2b24143c29c5ceb3a87165ff
           path: .qualification-tools
           persist-credentials: false
       - name: Compile discovery and explicit reference index (review-only)
+        if: needs.classify.outputs.docs_only != 'true'
         shell: bash
         run: |
           node --input-type=module <<'JS'
@@ -238,6 +306,7 @@ jobs:
           console.log(JSON.stringify({status:dep.status,indexStats:dep.indexStats,issues:dep.issues,unchecked:dep.unchecked?.slice(0,10)},null,2));
           JS
       - name: Compare exact previously released and candidate regression tests
+        if: needs.classify.outputs.docs_only != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -265,6 +334,7 @@ jobs:
           for f in app/ui/*.js tests/ui/*.js; do node --check "$f"; done
           node --test tests/ui/operation-results-test.cjs
       - name: Exercise profile settings in a real browser
+        if: needs.classify.outputs.docs_only != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -275,8 +345,8 @@ jobs:
 
   publish:
     name: Publish verified installer and retire redundant releases
-    needs: [build, native-windows, packaged-windows, preservation]
-    if: github.ref == 'refs/heads/main'
+    needs: [classify, build, native-windows, packaged-windows, preservation]
+    if: github.ref == 'refs/heads/main' && needs.classify.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
