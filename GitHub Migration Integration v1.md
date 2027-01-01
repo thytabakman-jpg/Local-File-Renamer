@@ -1,6 +1,6 @@
 # GitHub migration integration v1
 
-Current distribution: [Local File Renamer 4.17](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/tag/v4.17), qualified source `2a803e70af53c4fa7cfd301fe1c4db4655849ad9`. The bundled engine is v3.2 (186,709 bytes, SHA-256 `5946742ac1179b79f61bf2f82fe700d5c9d5788b1a2322ac3699b9c4dfb51f62`). The chronological development and qualification records below describe their original candidate bases, not the status of the current release. Live private-repository migration and installed-user validation remain separate gates.
+Current distribution: [latest qualified Local File Renamer release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) (v4.20 as of December 29, 2026; release target `f576e9b890165ddb9e78f22f351a1a787a193ebc`). Historical qualification: [v4.17](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/tag/v4.17), qualified source `2a803e70af53c4fa7cfd301fe1c4db4655849ad9`. The bundled engine is v3.2 (186,709 bytes, SHA-256 `5946742ac1179b79f61bf2f82fe700d5c9d5788b1a2322ac3699b9c4dfb51f62`). The chronological development and qualification records below describe their original candidate bases, not the status of the current release. Live private-repository migration and installed-user validation remain separate gates.
 
 ## Goal and boundary
 
