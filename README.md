@@ -15,12 +15,20 @@ Local File Renamer for Windows x64 proposes filename changes and file moves, and
 - [GitHub migration](#github-migration)
 - [Scan and review](#scan-and-review)
 - [Review a scan](#review-a-scan)
+- [Audio and video](#audio-and-video)
 - [ChatGPT Work connection](#chatgpt-work-connection)
 - [Local chat](#local-chat)
 - [Local tests](#local-tests)
+- [Apply all](#apply-all)
+- [Online lookups](#online-lookups)
+- [Naming and automatic changes](#naming-and-automatic-changes)
 - [Settings, profiles, and comparison](#settings-profiles-and-comparison)
+- [Optional assistant connection](#optional-assistant-connection)
 - [Architecture and development guide](#architecture-and-development-guide)
 - [Build](#build)
+- [AI navigation and cross-project ownership](#ai-navigation-and-cross-project-ownership)
+- [ChatGPT Desktop adapter](#chatgpt-desktop-adapter)
+- [ChatGPT Library Duplicate Review](#chatgpt-library-duplicate-review)
 
 ## GitHub migration
 
