@@ -4,11 +4,9 @@ Local File Renamer is a Windows x64 application for reviewing and applying file 
 
 **Start here:** [Download the latest qualified installer](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest/download/LocalFileRenamer-Setup.exe), then see [Scan and review](#scan-and-review) for the normal workflow. Developers and AI agents can jump to [Architecture and development guide](#architecture-and-development-guide) and [AI navigation and cross-project ownership](#ai-navigation-and-cross-project-ownership). The [latest release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) is authoritative for the shipped version, not the default-branch heading.
 
-**Historical qualified release:** [4.5](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/tag/v4.5) was published after [successful qualification](https://github.com/thytabakman-jpg/Local-File-Renamer/actions/runs/47207843132) of source commit [`2e809cb`](https://github.com/thytabakman-jpg/Local-File-Renamer/commit/2e809cb66f6c0a33b3b4c709071c707984660267). The release includes its source identity and installer SHA-256 manifest. Documentation-only updates on `main` do not change the published executable; use the release tag for exact build reproduction. The [Windows release workflow](https://github.com/thytabakman-jpg/Local-File-Renamer/actions/workflows/windows-release-candidate.yml) verifies the exact source, runs Linux and Windows regressions, installs and launches the packaged candidate in an isolated Windows environment, verifies MCP and tests real pinned BGE inference before publication. An uploaded workflow artifact is not a qualified release. Semantic refinement is integrated as an opt-in review operation; real-world accuracy and performance, interactive Setup and user-specific hardware compatibility are separate from automated smoke checks.
-
 **Repository ownership:** This dedicated repository is the authoritative source, build procedure, navigation guide and release location. A source tree in `Reaserch`, an installer in a ChatGPT conversation or Library, and a local download are not independent authorities. Match the source commit, version and SHA-256 checksum before distributing a binary.
 
-Local File Renamer for Windows x64 proposes filename changes and file moves, and checks for duplicates. Setup installs for the current user and adds a Start menu shortcut. The launcher opens the app at `http://127.0.0.1:39173/`.
+Setup installs for the current Windows user and adds a Start menu shortcut. The launcher opens the app at `http://127.0.0.1:39173/`.
 
 ## Quick navigation
 
@@ -23,17 +21,9 @@ Local File Renamer for Windows x64 proposes filename changes and file moves, and
 
 **Develop and verify**
 - [Architecture and development guide](#architecture-and-development-guide) · [AI navigation and cross-project ownership](#ai-navigation-and-cross-project-ownership)
-- [Local tests](#local-tests) · [Build](#build) · [Release history and qualification](#release-history-and-qualification)
-
-## GitHub migration
-
-The GitHub tab uses the pinned GitHub Migrator v3.2 candidate engine through the same Local File Renamer application and MCP bridge. Preparation is read-only, publication requires the exact reviewed plan, and source disposition is separately approved after history access is confirmed. The installer bundles the exact pinned v3.2 engine by default. Manual verified import is available for recovery. Python 3.10+, Git and GitHub CLI are prerequisites. See [GitHub migration integration](GitHub%20Migration%20Integration%20v1.md) for the workflow, architecture, MCP action contract and remaining qualification gates. The [latest qualified Windows release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) is v4.20, published December 29, 2026; its release records successful source regression, packaged installation, startup, MCP and pinned BGE inference gates. Version 4.18 introduced the presentation-only GitHub migration layout refresh. Live private-repository migration and user-specific installation remain separate evidence gates. Actual private-repository migration, user-specific installation and ordinary ChatGPT integration remain separate evidence gates.
+- [Local tests](#local-tests) · [Build](#build) · [Release history and qualification](#release-history-and-qualification) · [Historical implementation notes](#historical-implementation-and-release-evidence)
 
 ## Scan and review
-
-**Strategic competence (4.19 candidate):** select evidence recovery relative to the actual job. For folder placement, the native opening sample and configured follow-up resolve location uncertainty before optional OCR and topic inference. A clear placement does not need deeper reading merely because its filename is generic. Explicit sampling, privacy and review settings remain controlling. An unresolved text-bearing model failure may qualify for the separately requested embedding refinement only when the actual topic assessment returned an error (typed LocationModelFailed receipt). Display wording does not control admission. Older failures without this marker need fresh assessment; stale, untyped or unreadable failures cannot be promoted to positive references. New suggestions remain review-only. These changes require the existing Windows release qualification before publication. See the [Personal Tools Plan selection contract](https://github.com/thytabakman-jpg/Personal-Tools/blob/main/Documentation/Tool%20Specifications/Plan%20Specification.md#strategic-competence-state-relative-route-selection) for the general principle; the Go application owns its decisions and has no Python runtime dependency.
-
-Version 4.17 separates positively supported current-folder placements from fallback keeps and blocked moves. New blocked move validations record `Move blocked` rather than `Location kept`; historical failed-move receipts remain readable. Semantic Sorter uses only positively marked, current, unblocked reference examples; older saved runs without the marker need a new scan for semantic refinement. Folder reference sampling preserves the existing distinct-file/text safeguards and 40-per-folder cap. Above the cap, a deterministic coverage selector compares admitted topic-word coverage against the alphabetical baseline and retains the baseline on ties. This is a bounded feature-coverage proxy, not calibrated semantic accuracy. Proposed moves additionally challenge their strongest target and runner-up reference examples against the remaining frozen embedding pool, excluding the reference itself and exact text copies. A strong alternative placement or an exhausted audit budget defers the proposal; absence of a detected conflict does not prove placement correctness. The additional reference checks are cached and capped at 500 per run; no extra embedding inference or filesystem authority is introduced. Full Windows application and real-model qualification of these source changes remain OPEN until the normal release procedure passes. The [Observe specification](https://github.com/thytabakman-jpg/Personal-Tools/blob/main/Documentation/Tool%20Specifications/Observe%20Specification.md) owns the bounded feature-coverage contract; the Go and Python implementations share fixtures, not a runtime dependency.
 
 Choose a **Scan type** and a folder using the Windows picker or by pasting its path. The default scope is all file types, including extensionless files, with subfolders included. The setup page shows when a saved profile narrows the scope. Choose **All file types** to clear profile file, path and size restrictions for this run, or **Selected file types** to choose extensions. The scanner works within the selected folder and skips links and junctions.
 
@@ -57,11 +47,62 @@ Selecting a row opens its details. In Proposed and Flagged, check the box beside
 
 In **Flagged**, select an assessed, unapplied file and click **Recommended names** to get up to four choices from its file evidence. **Apply chosen name** applies your selected recommendation. **Move to Recycle Bin** asks you to confirm moving the selected file. **Automatically changed** shows the original name, new name and naming rule, including changes later undone. Restore recycled files through Windows.
 
+## Apply all
+
+In Rename Review, **Apply all proposals** covers the current filter across every page. Queue one chosen recommendation per file to apply the names together. In File Mover, apply every proposal for the selected destination or apply every pending move across destinations. Duplicate Check can apply the current exact and verified cleanup recommendations together after showing the keepers and copies. You can still approve selected copies or a single recommendation.
+
+## Naming and automatic changes
+
+| Type | Default filename pattern |
+| --- | --- |
+| Journal article | Author(s) - Year - Article Title - Journal |
+| Verified arXiv preprint | Author(s) - Version Year - Article Title - arXiv ID |
+| Academic book | Author(s) - Year - Book Title - Publisher |
+| Other book | Author(s) - Year - Book Title |
+| Course paper | Paper Title - Course Code - Version |
+
+The classification checklist tests journal article, academic book, other book, and course paper in order. It records the evidence for a match or for continuing to the next check. With no confirmed match, the Renamer can propose a general descriptive name. Publication detection uses citation signals in the file. Course rules require positive course evidence, such as a course-code field on a cover sheet or a recognized code in a structured coursework filename. Authorship alone does not establish coursework.
+
+A meaningful publication filename is retained when the proposed change would remove citation or descriptive details, including when fields cannot be verified. Missing citation fields appear in the report. Placeholder names may be previewed for generic source names. Automatic application requires supported fields, a lossless change, and an enabled category. Verified preprints use the article category. Automatic scans wait for PDF evidence before proposing names, including for files with code-like basenames. The correction controls can record a reviewed classification or replacement filename. Reassessment can reuse cached evidence.
+
+Readers cover text-based PDFs, modern Office/OpenDocument files, EPUB, ZIP/TAR listings, UTF-8 text, JPEG including JFIF and JPE, PNG, GIF, BMP, TIFF, WebP, and MP3/MP4-family title tags. Windows OCR can sample rendered PDF pages with the local model. The supported metadata edits are verified title and author fields in eligible PDFs and DOCX/DOCM files. The original bytes are retained for undo.
+
+## Settings, profiles, and comparison
+
+**Scan settings and profiles** controls scope, naming, evidence depth, AI, resources, recovery, cache, and execution permissions. Save a named profile and activate it when needed. A paused scan resumes with its saved scope and settings. Reassessment uses current assessment settings while respecting the saved run's scope and permissions. Evidence workers prepare files concurrently when configured. Inference remains serial, and the image decoding budget is per worker. The program does not impose a hard RAM limit on llama.cpp.
+
+The app stores bounded excerpts and resized images in its local assessment cache when caching is enabled. Rules, evidence settings, file changes, and model versions invalidate the affected reuse. The inspection and timing reports omit source excerpts and image bytes. The completion receipt lists completed, pending, skipped and failed work and counts unassessed files separately.
+
+For a controlled comparison, enable **Record file hashes for a controlled comparison** in both scan profiles, copy the same starting files into two separate folders, and run a scan on each. **Compare scans** verifies starting relative paths and SHA-256 hashes before showing naming, classification, warning, timing and AI contribution differences.
+
 ## Audio and video
 
 Enable **Sample audio and video locally** for a scan with local AI. Put FFmpeg on your PATH to extract up to three video frames and a short audio clip. For speech, also put **whisper-cli** from whisper.cpp on your PATH, download a compatible Whisper GGML model, and set the Windows user environment variable **LOCAL_RENAMER_WHISPER_MODEL** to that model's full path. Reopen the Renamer after configuring these tools. The installer includes the existing vision engine. FFmpeg and Whisper are separately installed.
 
 The app samples frames near 0, 12, and 30 seconds and up to the first 25 seconds of audio. It analyzes those samples locally. A recording with an unrepresentative opening may need a human title. Missing tools or ambiguous samples appear in the assessment. Video preview shows a still frame. For an image with a species label, the local model can compare the name against visible text before proposing it. Image versions require evidence of a relationship. An unambiguous same-folder original and background-removal export get reviewable Version 1 and Version 2 suggestions.
+
+## Online lookups
+
+Online lookup is enabled by default and can be changed under **Scan settings → Evidence depth**. Try **Search online for history of Toronto**, **Search online for DOI 10.1073/pnas.0908374106**, or **Verify publication date for proposal 0**. Show proposals to find the number for your file, or use **Verify date** on the file’s inspection row. These commands use the app's lookup tools directly, even while the local model is busy.
+
+The app uses Crossref for DOI and title-author matches and Open Library for ISBN editions. A confirmed year can appear in an unresolved filename proposal and the scan report with its source. When the title cannot be matched or publication years conflict, the app reports the uncertainty. Online date suggestions require review before renaming.
+
+General queries show Wikipedia results and a browser link for wider search. Set the Windows user variable `RENAMER_BRAVE_SEARCH_KEY` and restart the Renamer to get general web results within chat through the Brave Search API. Lookups send only keywords or identifiers such as a DOI, ISBN, or publication title and author. File processing stays local.
+
+
+## Local chat
+
+Open **Local chat** to control the current scan and inspect saved runs. Commands such as **scan scope**, **scan diagnostics**, **scan status**, **show scan history**, and **show exact duplicates** run without loading a language model. Use **start fresh** to reread the selected folder or say **“Find out why it only found nine, then start a fresh preview of every file in this folder and its subfolders.”**
+
+With a local model installed, describe the folder, scan type, filters, and results you want in plain language. Chat can choose a recent folder, compare saved runs, explain and revise proposals, and reassess flagged files. **“Make that my default”** saves the selected run's scope to the active profile. Apply and undo use a review button for the exact operation. The default chat model is Qwen3.5-4B, and Qwen2.5-VL-3B is also selectable. The app uses one model process at a time.
+
+For an image-only run, say **“Scan every image in this folder and name each by the subject you can see.”** The app uses the selected vision model and your naming guidance.
+
+
+
+## GitHub migration
+
+The GitHub tab uses the pinned GitHub Migrator v3.2 candidate engine through the same Local File Renamer application and MCP bridge. Preparation is read-only, publication requires the exact reviewed plan, and source disposition is separately approved after history access is confirmed. The installer bundles the exact pinned v3.2 engine by default. Manual verified import is available for recovery. Python 3.10+, Git and GitHub CLI are prerequisites. See [GitHub migration integration](GitHub%20Migration%20Integration%20v1.md) for the workflow, architecture, MCP action contract and remaining qualification gates. The [latest qualified Windows release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) is v4.20, published December 29, 2026; its release records successful source regression, packaged installation, startup, MCP and pinned BGE inference gates. Version 4.18 introduced the presentation-only GitHub migration layout refresh. Live private-repository migration and user-specific installation remain separate evidence gates. Actual private-repository migration, user-specific installation and ordinary ChatGPT integration remain separate evidence gates.
 
 ## ChatGPT Work connection
 
@@ -106,68 +147,19 @@ The read-only comparison uses BGE-small-en-v1.5 F16 through the existing bundled
 
 The comparison uses up to four bounded text segments per admitted file, reuses content-keyed vectors within the selected run and batches missing vectors. It freezes a deterministic sample of up to 40 distinct members per existing direct parent folder, excludes the evaluated file's identity from every profile, deduplicates identical sampled inputs within a folder (not whole-file equivalence), and compares its text segments with representative member vectors. Folder scores average the three strongest distinct member matches (or fewer if unavailable). Scores are relative similarity signals, not calibrated probabilities or evidence of the correct destination. Missing, stale, unreadable and unsampled records are reported. Output is a ranked read-only report; it cannot create a move proposal, approve a move, alter a filename or establish duplicate equivalence. It uses the shared model slot and does not run Qwen simultaneously. Clear derived vectors separately in Settings, or clear the selected run's saved evidence and its vectors together. Repeated queries can reuse vectors without starting the model when every required input is already cached; verified model bytes are still required. The current index is run-scoped, not a global database. The vector protocol includes the bundled llama.cpp version (b12588); bump it when changing the engine or preprocessing. Custom or externally modified engine binaries are outside the certified packaging configuration. Packaged real-model inference is checked by the release workflow; controlled accuracy/performance and target-hardware testing remain separate.
 
-## Local chat
-
-Open **Local chat** to control the current scan and inspect saved runs. Commands such as **scan scope**, **scan diagnostics**, **scan status**, **show scan history**, and **show exact duplicates** run without loading a language model. Use **start fresh** to reread the selected folder or say **“Find out why it only found nine, then start a fresh preview of every file in this folder and its subfolders.”**
-
-With a local model installed, describe the folder, scan type, filters, and results you want in plain language. Chat can choose a recent folder, compare saved runs, explain and revise proposals, and reassess flagged files. **“Make that my default”** saves the selected run's scope to the active profile. Apply and undo use a review button for the exact operation. The default chat model is Qwen3.5-4B, and Qwen2.5-VL-3B is also selectable. The app uses one model process at a time.
-
-For an image-only run, say **“Scan every image in this folder and name each by the subject you can see.”** The app uses the selected vision model and your naming guidance.
-
-
-
-## Local tests
-
-In **Local Chat**, use **Plan a local test** or paste a plain-language experiment from another chat. Review the editable plan, then choose **Save plan** or **Approve and run**. Variants can use Rename, File Mover, or Duplicate Check and inherit settings from an earlier variant. A conditional variant can select unresolved, wrong, or changed files. Reference filenames, destinations, and keeper decisions let reports distinguish correct results, wrong results, and deferrals.
-
-The runner snapshots the selected inputs once and uses the same bytes for each variant. Preview is the default. A variant with **apply on copies** uses a separate disposable copy. The Duplicate Check apply test exercises the exact-copy checks and removes disposable copies without using the Windows Recycle Bin. Tests run in the desktop app after ChatGPT disconnects. Saved plans can be reopened or rerun from **History → Local tests**.
-
-Work Mode can call `renamer_test_start` with an approved saved test job or a user-approved structured test plan, and `renamer_test_status` with its job ID. Each call returns a compact receipt. Use History to download the Markdown report. The shareable version includes relative filenames and structured evidence. The full local report includes the root and free-text diagnostic details.
-
-For a controlled cross-version comparison, save a complete preview Rename scan with **Record file hashes for a controlled comparison** enabled and use its scan ID as the variant’s `baseline_job`. The runner verifies relative paths and hashes against frozen input. Vary extraction, online verification, OCR or model settings independently. PDF OCR can use the local vision model or installed Tesseract.
-
-## Apply all
-
-In Rename Review, **Apply all proposals** covers the current filter across every page. Queue one chosen recommendation per file to apply the names together. In File Mover, apply every proposal for the selected destination or apply every pending move across destinations. Duplicate Check can apply the current exact and verified cleanup recommendations together after showing the keepers and copies. You can still approve selected copies or a single recommendation.
-
-## Online lookups
-
-Online lookup is enabled by default and can be changed under **Scan settings → Evidence depth**. Try **Search online for history of Toronto**, **Search online for DOI 10.1073/pnas.0908374106**, or **Verify publication date for proposal 0**. Show proposals to find the number for your file, or use **Verify date** on the file’s inspection row. These commands use the app's lookup tools directly, even while the local model is busy.
-
-The app uses Crossref for DOI and title-author matches and Open Library for ISBN editions. A confirmed year can appear in an unresolved filename proposal and the scan report with its source. When the title cannot be matched or publication years conflict, the app reports the uncertainty. Online date suggestions require review before renaming.
-
-General queries show Wikipedia results and a browser link for wider search. Set the Windows user variable `RENAMER_BRAVE_SEARCH_KEY` and restart the Renamer to get general web results within chat through the Brave Search API. Lookups send only keywords or identifiers such as a DOI, ISBN, or publication title and author. File processing stays local.
-
-
-## Naming and automatic changes
-
-| Type | Default filename pattern |
-| --- | --- |
-| Journal article | Author(s) - Year - Article Title - Journal |
-| Verified arXiv preprint | Author(s) - Version Year - Article Title - arXiv ID |
-| Academic book | Author(s) - Year - Book Title - Publisher |
-| Other book | Author(s) - Year - Book Title |
-| Course paper | Paper Title - Course Code - Version |
-
-The classification checklist tests journal article, academic book, other book, and course paper in order. It records the evidence for a match or for continuing to the next check. With no confirmed match, the Renamer can propose a general descriptive name. Publication detection uses citation signals in the file. Course rules require positive course evidence, such as a course-code field on a cover sheet or a recognized code in a structured coursework filename. Authorship alone does not establish coursework.
-
-A meaningful publication filename is retained when the proposed change would remove citation or descriptive details, including when fields cannot be verified. Missing citation fields appear in the report. Placeholder names may be previewed for generic source names. Automatic application requires supported fields, a lossless change, and an enabled category. Verified preprints use the article category. Automatic scans wait for PDF evidence before proposing names, including for files with code-like basenames. The correction controls can record a reviewed classification or replacement filename. Reassessment can reuse cached evidence.
-
-Readers cover text-based PDFs, modern Office/OpenDocument files, EPUB, ZIP/TAR listings, UTF-8 text, JPEG including JFIF and JPE, PNG, GIF, BMP, TIFF, WebP, and MP3/MP4-family title tags. Windows OCR can sample rendered PDF pages with the local model. The supported metadata edits are verified title and author fields in eligible PDFs and DOCX/DOCM files. The original bytes are retained for undo.
-
-## Settings, profiles, and comparison
-
-**Scan settings and profiles** controls scope, naming, evidence depth, AI, resources, recovery, cache, and execution permissions. Save a named profile and activate it when needed. A paused scan resumes with its saved scope and settings. Reassessment uses current assessment settings while respecting the saved run's scope and permissions. Evidence workers prepare files concurrently when configured. Inference remains serial, and the image decoding budget is per worker. The program does not impose a hard RAM limit on llama.cpp.
-
-The app stores bounded excerpts and resized images in its local assessment cache when caching is enabled. Rules, evidence settings, file changes, and model versions invalidate the affected reuse. The inspection and timing reports omit source excerpts and image bytes. The completion receipt lists completed, pending, skipped and failed work and counts unassessed files separately.
-
-For a controlled comparison, enable **Record file hashes for a controlled comparison** in both scan profiles, copy the same starting files into two separate folders, and run a scan on each. **Compare scans** verifies starting relative paths and SHA-256 hashes before showing naming, classification, warning, timing and AI contribution differences.
-
 ## Optional assistant connection
 
 **Allow ChatGPT to inspect and control this scan** is on when the app opens. Uncheck it to disable the connection for that session. Configure a local STDIO MCP client to launch `%LOCALAPPDATA%\Programs\Local File Renamer MCP\LocalFileRenamer-MCP.exe` using the expanded full path and no arguments. The stable launcher passes `--mcp` to the currently installed version; the Start menu shortcut is for opening the desktop app, not configuring MCP. The connection is authenticated and uses loopback. Check **renamer_capabilities** for the live app version and API. Status and aggregate reports omit filenames. Proposals and optional detailed reports contain paths.
 
 The connection can start and pause scans, read proposed changes and reports, manage profiles and rules, correct classifications or filenames, reassess selections, apply authorised selections, and undo an identified run. Persistent MCP settings mutations (`renamer_patch_settings`, `renamer_save_profile`, `renamer_restore_profile`, and `renamer_update_rules`) require explicit user authorization and the current settings revision. MCP resume also requires the selected paused job, its current proposal revision, and explicit authorization. Read status immediately before resume. Reconnect older clients to refresh the version 7 tool schema. For `renamer_undo`, read the current job and revision from `renamer_status` and obtain explicit authorization for that revision. Older MCP clients without the revision parameter must reconnect using the updated launcher. For example, a single `renamer_start` call with a folder, `scope_mode: "selected"`, `include_extensions: [".pdf"]`, and `changes: {"execution.mode": "review"}` starts a PDF-only run without altering the active profile. Use the returned job ID with `renamer_status`. Use `renamer_get_settings` with specific field names for compact reads and `renamer_patch_settings` to save or reset an existing profile. The app and connection share validation, conflict checks, and the undo journal. The app can scan and apply changes independently.
+
+## ChatGPT Desktop adapter
+
+The version-independent local STDIO plugin source and compatibility instructions are in [plugins/local-file-renamer/](plugins/local-file-renamer/). The existing Windows application and stable MCP launcher retain filesystem authority. Application upgrades do not require replacing a compatible plugin package; reconnect to refresh live tool schemas when needed. Ordinary ChatGPT Desktop local execution remains an explicit account/host qualification gate, not a verified deployment claim.
+
+## ChatGPT Library Duplicate Review
+
+For remote ChatGPT Library maintenance, use the [offline Library Duplicate Review workflow](Documentation/Library%20Duplicate%20Review%20v1.md). It groups authorized native Library metadata by exact byte size before transferring candidates, then verifies materialized files using SHA-256 and streaming byte comparison. Budgets keep transfers bounded; only compact counts are printed. The tool is a source-checkout Python companion and is separate from the Windows Duplicate Scanner and its Recycle Bin operations. It does not authenticate to Library, select keepers, or delete records. Verify current identity, project dependencies, recovery and explicit approval using the official Library connector before disposal. Keep all inventory, receipts and staged material outside the public repository.
 
 ## Architecture and development guide
 
@@ -267,6 +259,20 @@ Run a no-AI Rename preview, AI-assisted Rename preview, Move preview and Duplica
 
 Current implementation permits concurrent evidence preparation but serializes model inference. Model startup/restarts, OCR, extraction, hashing and online requests are plausible costs, not measured bottlenecks. Optimize the largest measured cost only after output equivalence and safety gates pass. Keep a record of the commit, environment, corpus hash, settings, raw reports and any exclusions.
 
+## AI navigation and cross-project ownership
+
+For application code, use this repository's current source and its documented release and regression procedures. The [ChatGPT Desktop adapter](plugins/local-file-renamer/) is a local integration surface, not a second owner of application logic or permission to perform filesystem operations without user authorization. For other projects use the [shared portfolio routing map](https://github.com/thytabakman-jpg/Research-System/blob/main/portfolio-operations/README.md#repository-routing), rather than copying a potentially private account-wide repository inventory into this public README. Confirm the installed release identity separately from the default-branch documentation.
+
+## Local tests
+
+In **Local Chat**, use **Plan a local test** or paste a plain-language experiment from another chat. Review the editable plan, then choose **Save plan** or **Approve and run**. Variants can use Rename, File Mover, or Duplicate Check and inherit settings from an earlier variant. A conditional variant can select unresolved, wrong, or changed files. Reference filenames, destinations, and keeper decisions let reports distinguish correct results, wrong results, and deferrals.
+
+The runner snapshots the selected inputs once and uses the same bytes for each variant. Preview is the default. A variant with **apply on copies** uses a separate disposable copy. The Duplicate Check apply test exercises the exact-copy checks and removes disposable copies without using the Windows Recycle Bin. Tests run in the desktop app after ChatGPT disconnects. Saved plans can be reopened or rerun from **History → Local tests**.
+
+Work Mode can call `renamer_test_start` with an approved saved test job or a user-approved structured test plan, and `renamer_test_status` with its job ID. Each call returns a compact receipt. Use History to download the Markdown report. The shareable version includes relative filenames and structured evidence. The full local report includes the root and free-text diagnostic details.
+
+For a controlled cross-version comparison, save a complete preview Rename scan with **Record file hashes for a controlled comparison** enabled and use its scan ID as the variant’s `baseline_job`. The runner verifies relative paths and hashes against frozen input. Vary extraction, online verification, OCR or model settings independently. PDF OCR can use the local vision model or installed Tesseract.
+
 ## Build
 
 The application release version is defined in `internal/version/version.go`; the app, installer, browser interface and build script derive it from that file. Update the README heading for each release. The build script checks that it matches, serialises builds within a checkout, stages output and validates ZIP contents before publishing. A failed rebuild preserves previous distribution files and reports failure; those files are from an earlier successful build, not the failed attempt. Publication stages and backs up the old files before replacing them. Forced termination during publication may require recovery from the staged directory. Remove a remaining lock only after confirming no build is running.
@@ -276,17 +282,19 @@ The MIT-licensed source includes `build-windows.sh`. It requires Go 1.27.4, Pyth
 The application source and embedded browser interface are in `app/`. The Windows setup program is in `installer/`, and third-party licence terms and component acknowledgements are in [licenses/README.md](licenses/README.md). Run `go test ./...` for the Linux tests or `go run ./app` to start the app on a supported platform. Run `./build-windows.sh` to create `build/LocalFileRenamer-Installer-<version>.zip`. The ZIP contains a single Setup executable. To try real inference, set `LOCAL_RENAMER_ENGINE` to the llama.cpp directory and `LOCAL_RENAMER_MODELS` to the model files directory. Go modules, the engine archive, and GGUF weights are obtained separately from their pinned sources.
 
 
-## AI navigation and cross-project ownership
+## Historical implementation and release evidence
 
-For application code, use this repository's current source and its documented release and regression procedures. The [ChatGPT Desktop adapter](plugins/local-file-renamer/) is a local integration surface, not a second owner of application logic or permission to perform filesystem operations without user authorization. For other projects use the [shared portfolio routing map](https://github.com/thytabakman-jpg/Research-System/blob/main/portfolio-operations/README.md#repository-routing), rather than copying a potentially private account-wide repository inventory into this public README. Confirm the installed release identity separately from the default-branch documentation.
+These notes document implementation decisions and release qualification history. They are not prerequisites for using the scanner, nor proof of user-specific installed behaviour.
 
-## ChatGPT Desktop adapter
+### Historical release qualification
 
-The version-independent local STDIO plugin source and compatibility instructions are in [plugins/local-file-renamer/](plugins/local-file-renamer/). The existing Windows application and stable MCP launcher retain filesystem authority. Application upgrades do not require replacing a compatible plugin package; reconnect to refresh live tool schemas when needed. Ordinary ChatGPT Desktop local execution remains an explicit account/host qualification gate, not a verified deployment claim.
+**Historical qualified release:** [4.5](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/tag/v4.5) was published after [successful qualification](https://github.com/thytabakman-jpg/Local-File-Renamer/actions/runs/47207843132) of source commit [`2e809cb`](https://github.com/thytabakman-jpg/Local-File-Renamer/commit/2e809cb66f6c0a33b3b4c709071c707984660267). The release includes its source identity and installer SHA-256 manifest. Documentation-only updates on `main` do not change the published executable; use the release tag for exact build reproduction. The [Windows release workflow](https://github.com/thytabakman-jpg/Local-File-Renamer/actions/workflows/windows-release-candidate.yml) verifies the exact source, runs Linux and Windows regressions, installs and launches the packaged candidate in an isolated Windows environment, verifies MCP and tests real pinned BGE inference before publication. An uploaded workflow artifact is not a qualified release. Semantic refinement is integrated as an opt-in review operation; real-world accuracy and performance, interactive Setup and user-specific hardware compatibility are separate from automated smoke checks.
 
-## ChatGPT Library Duplicate Review
+### Scan evidence and semantic refinement implementation
 
-For remote ChatGPT Library maintenance, use the [offline Library Duplicate Review workflow](Documentation/Library%20Duplicate%20Review%20v1.md). It groups authorized native Library metadata by exact byte size before transferring candidates, then verifies materialized files using SHA-256 and streaming byte comparison. Budgets keep transfers bounded; only compact counts are printed. The tool is a source-checkout Python companion and is separate from the Windows Duplicate Scanner and its Recycle Bin operations. It does not authenticate to Library, select keepers, or delete records. Verify current identity, project dependencies, recovery and explicit approval using the official Library connector before disposal. Keep all inventory, receipts and staged material outside the public repository.
+**Strategic competence (4.19 candidate):** select evidence recovery relative to the actual job. For folder placement, the native opening sample and configured follow-up resolve location uncertainty before optional OCR and topic inference. A clear placement does not need deeper reading merely because its filename is generic. Explicit sampling, privacy and review settings remain controlling. An unresolved text-bearing model failure may qualify for the separately requested embedding refinement only when the actual topic assessment returned an error (typed LocationModelFailed receipt). Display wording does not control admission. Older failures without this marker need fresh assessment; stale, untyped or unreadable failures cannot be promoted to positive references. New suggestions remain review-only. These changes require the existing Windows release qualification before publication. See the [Personal Tools Plan selection contract](https://github.com/thytabakman-jpg/Personal-Tools/blob/main/Documentation/Tool%20Specifications/Plan%20Specification.md#strategic-competence-state-relative-route-selection) for the general principle; the Go application owns its decisions and has no Python runtime dependency.
+
+Version 4.17 separates positively supported current-folder placements from fallback keeps and blocked moves. New blocked move validations record `Move blocked` rather than `Location kept`; historical failed-move receipts remain readable. Semantic Sorter uses only positively marked, current, unblocked reference examples; older saved runs without the marker need a new scan for semantic refinement. Folder reference sampling preserves the existing distinct-file/text safeguards and 40-per-folder cap. Above the cap, a deterministic coverage selector compares admitted topic-word coverage against the alphabetical baseline and retains the baseline on ties. This is a bounded feature-coverage proxy, not calibrated semantic accuracy. Proposed moves additionally challenge their strongest target and runner-up reference examples against the remaining frozen embedding pool, excluding the reference itself and exact text copies. A strong alternative placement or an exhausted audit budget defers the proposal; absence of a detected conflict does not prove placement correctness. The additional reference checks are cached and capped at 500 per run; no extra embedding inference or filesystem authority is introduced. Full Windows application and real-model qualification of these source changes remain OPEN until the normal release procedure passes. The [Observe specification](https://github.com/thytabakman-jpg/Personal-Tools/blob/main/Documentation/Tool%20Specifications/Observe%20Specification.md) owns the bounded feature-coverage contract; the Go and Python implementations share fixtures, not a runtime dependency.
 
 ## Release history and qualification
 
