@@ -1,6 +1,8 @@
 # Local File Renamer 4.20
 
-The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.20 qualifies the current source for a new immutable release. Version 4.19 changes move assessment to use location evidence rather than filename ambiguity and tries configured native PDF follow-up before optional OCR. It also admits text-bearing, explicitly failed model assessments to the user-requested semantic refinement route, without making them positive reference examples or bypassing approval. The same release corrects folder-profile self-exclusion, enforces normalized cosine inputs and bounded scores, rejects invalid review policy and equivalent duplicate folder rankings, and includes the repository audit and regression checks. Version 4.18 reorganizes the GitHub migration workspace into clearer setup, connection, activity and results areas without changing migration capabilities. Version 4.17 improved how the sorter checks workflow references and selects representative evidence for review. Version 4.16 integrated the GitHub migration engine. Version 4.15 introduces shared operation lifecycle controls and separates pure naming, document relationship, semantic review and settings validation logic into dedicated packages. Version 4.14 prioritizes the selected Markdown file in bounded reference review and clarifies consolidation and experiment ownership. Version 4.13 adds a literal-transfer consolidation preview, broader reference review, and controlled AI model comparison and escalation experiments. Version 4.12 keeps the move review’s unchanged-files list on the page last requested. Version 4.11 keeps move and duplicate review results tied to the current request when switching runs. Version 4.10 validates semantic scoring inputs, serializes profile requests, makes MCP resume run- and revision-specific, and adds browser interaction and lifecycle regression checks. Version 4.9 isolates pure semantic scoring, groups operation lifecycle state, separates frontend settings, and aligns persistent MCP settings authorization. Version 4.8 consolidated evidence-cache admission and shared semantic processing, and preserved sampled media evidence for saved-run search. The latest qualified Windows x64 installer is identified by the latest release and its source-commit and checksum assets.
+Local File Renamer is a Windows x64 application for reviewing and applying file renames, folder moves and duplicate cleanup. It offers local analysis, optional AI-assisted review, recoverable operations and a GitHub migration workspace. **Changes to files require review and approval**; scanning and migration preparation do not themselves publish or delete files.
+
+**Start here:** [Download the latest qualified installer](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest/download/LocalFileRenamer-Setup.exe), then see [Scan and review](#scan-and-review) for the normal workflow. Developers and AI agents can jump to [Architecture and development guide](#architecture-and-development-guide) and [AI navigation and cross-project ownership](#ai-navigation-and-cross-project-ownership). The [latest release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) is authoritative for the shipped version, not the default-branch heading.
 
 **Download:** [Latest Windows Setup (.exe)](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest/download/LocalFileRenamer-Setup.exe). The [latest release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) is the sole authoritative distribution location.
 
@@ -12,23 +14,18 @@ Local File Renamer for Windows x64 proposes filename changes and file moves, and
 
 ## Quick navigation
 
-- [GitHub migration](#github-migration)
-- [Scan and review](#scan-and-review)
-- [Review a scan](#review-a-scan)
-- [Audio and video](#audio-and-video)
-- [ChatGPT Work connection](#chatgpt-work-connection)
-- [Local chat](#local-chat)
-- [Local tests](#local-tests)
-- [Apply all](#apply-all)
-- [Online lookups](#online-lookups)
-- [Naming and automatic changes](#naming-and-automatic-changes)
-- [Settings, profiles, and comparison](#settings-profiles-and-comparison)
-- [Optional assistant connection](#optional-assistant-connection)
-- [Architecture and development guide](#architecture-and-development-guide)
-- [Build](#build)
-- [AI navigation and cross-project ownership](#ai-navigation-and-cross-project-ownership)
-- [ChatGPT Desktop adapter](#chatgpt-desktop-adapter)
-- [ChatGPT Library Duplicate Review](#chatgpt-library-duplicate-review)
+**Get started and operate**
+- [Scan and review](#scan-and-review) · [Review a scan](#review-a-scan) · [Apply all](#apply-all)
+- [Naming and automatic changes](#naming-and-automatic-changes) · [Settings, profiles, and comparison](#settings-profiles-and-comparison)
+- [Audio and video](#audio-and-video) · [Online lookups](#online-lookups) · [Local chat](#local-chat)
+
+**Connect other tools**
+- [GitHub migration](#github-migration) · [ChatGPT Work connection](#chatgpt-work-connection)
+- [Optional assistant connection](#optional-assistant-connection) · [ChatGPT Desktop adapter](#chatgpt-desktop-adapter) · [ChatGPT Library Duplicate Review](#chatgpt-library-duplicate-review)
+
+**Develop and verify**
+- [Architecture and development guide](#architecture-and-development-guide) · [AI navigation and cross-project ownership](#ai-navigation-and-cross-project-ownership)
+- [Local tests](#local-tests) · [Build](#build) · [Release history and qualification](#release-history-and-qualification)
 
 ## GitHub migration
 
@@ -292,6 +289,12 @@ The version-independent local STDIO plugin source and compatibility instructions
 ## ChatGPT Library Duplicate Review
 
 For remote ChatGPT Library maintenance, use the [offline Library Duplicate Review workflow](Documentation/Library%20Duplicate%20Review%20v1.md). It groups authorized native Library metadata by exact byte size before transferring candidates, then verifies materialized files using SHA-256 and streaming byte comparison. Budgets keep transfers bounded; only compact counts are printed. The tool is a source-checkout Python companion and is separate from the Windows Duplicate Scanner and its Recycle Bin operations. It does not authenticate to Library, select keepers, or delete records. Verify current identity, project dependencies, recovery and explicit approval using the official Library connector before disposal. Keep all inventory, receipts and staged material outside the public repository.
+
+## Release history and qualification
+
+The following is a preserved historical feature summary, not a statement that every source change is installed or that every user-specific integration has passed qualification. For the currently distributed executable and exact source/checksum identity, use the [latest release](https://github.com/thytabakman-jpg/Local-File-Renamer/releases/latest) and its assets. The [Windows release workflow](https://github.com/thytabakman-jpg/Local-File-Renamer/actions/workflows/windows-release-candidate.yml) owns release qualification.
+
+The application provides local file naming, folder organisation, duplicate review and recoverable filesystem operations. Version 4.20 qualifies the current source for a new immutable release. Version 4.19 changes move assessment to use location evidence rather than filename ambiguity and tries configured native PDF follow-up before optional OCR. It also admits text-bearing, explicitly failed model assessments to the user-requested semantic refinement route, without making them positive reference examples or bypassing approval. The same release corrects folder-profile self-exclusion, enforces normalized cosine inputs and bounded scores, rejects invalid review policy and equivalent duplicate folder rankings, and includes the repository audit and regression checks. Version 4.18 reorganizes the GitHub migration workspace into clearer setup, connection, activity and results areas without changing migration capabilities. Version 4.17 improved how the sorter checks workflow references and selects representative evidence for review. Version 4.16 integrated the GitHub migration engine. Version 4.15 introduces shared operation lifecycle controls and separates pure naming, document relationship, semantic review and settings validation logic into dedicated packages. Version 4.14 prioritizes the selected Markdown file in bounded reference review and clarifies consolidation and experiment ownership. Version 4.13 adds a literal-transfer consolidation preview, broader reference review, and controlled AI model comparison and escalation experiments. Version 4.12 keeps the move review’s unchanged-files list on the page last requested. Version 4.11 keeps move and duplicate review results tied to the current request when switching runs. Version 4.10 validates semantic scoring inputs, serializes profile requests, makes MCP resume run- and revision-specific, and adds browser interaction and lifecycle regression checks. Version 4.9 isolates pure semantic scoring, groups operation lifecycle state, separates frontend settings, and aligns persistent MCP settings authorization. Version 4.8 consolidated evidence-cache admission and shared semantic processing, and preserved sampled media evidence for saved-run search. The latest qualified Windows x64 installer is identified by the latest release and its source-commit and checksum assets.
 
 <!-- REPOSITORY-DIRECTORY:START -->
 ## Repository directory
