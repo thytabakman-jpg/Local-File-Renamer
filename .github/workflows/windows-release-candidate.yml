@@ -36,7 +36,7 @@ jobs:
           [ "${#changed[@]}" -gt 0 ] || exit 0
           for file in "${changed[@]}"; do
             case "$file" in
-              README.md|CLAUDE.md|AGENTS.md|Knowledge\\ Web.md|GitHub\\ Migration\\ Integration\\ v1.md|Documentation/*.md|docs/*.md) ;;
+              README.md|CLAUDE.md|AGENTS.md|"Knowledge Web.md"|"GitHub Migration Integration v1.md"|Documentation/*.md|docs/*.md) ;;
               *) echo "Full qualification: $file"; exit 0 ;;
             esac
           done
